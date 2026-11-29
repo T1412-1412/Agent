@@ -188,6 +188,7 @@ class EvalRunner:
 ===== Agent 评测报告 =====
 总用例数：{total}
 总成功率：{success_rate}%
+任务重规划率：{replan_rate}%
 正常任务成功率：{normal_success_rate}%
 异常容错成功率：{error_success_rate}%
 平均工具调用次数：{avg_tool_calls}
