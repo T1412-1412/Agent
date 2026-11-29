@@ -68,7 +68,7 @@ class SessionManager:
             # 是否开启每个会话的断点快照
             enable_checkpoint: bool = True,
             # ========== 新增：记忆策略配置 ==========
-            memory_type: str = "sliding_window",
+            memory_type: Literal["summary", "sliding_window"] = "summary",
             memory_policy_config: MemoryPolicyConfig = None,
     ):
         """
