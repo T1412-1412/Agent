@@ -128,6 +128,14 @@ class Executor:
         # 内循环耗尽也走重试逻辑
         step.retry_count += 1
         step.error = f"内循环{self.max_inner_round}轮未完成"
+
+        # 统计本轮执行的工具调用总次数
+        total_tool_calls = 0
+        for msg in messages:
+            if msg.get("role") == "tool":
+                total_tool_calls += 1
+        step.tool_call_count = total_tool_calls
+
         return self._after_try(step)
 
     def _after_try(self, step: Step) -> Step:
