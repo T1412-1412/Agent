@@ -93,6 +93,14 @@ class Executor:
                     # 【改动点】步骤成功：IN_PROGRESS → DONE
                     step.transition("succeed")
                     step.result = assistant_msg.content
+                    # 在步骤标记为 DONE，返回结果之前，加上这一段
+                    # 统计本轮执行的工具调用总次数
+                    total_tool_calls = 0
+                    for msg in messages:
+                        if msg.get("role") == "tool":
+                            total_tool_calls += 1
+                    step.tool_call_count = total_tool_calls
+
                     logger.info(f"✅ 完成：{step.result[:100]}...")
                     return step
 
