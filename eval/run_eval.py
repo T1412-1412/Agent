@@ -90,13 +90,14 @@ TEST_CASES = [
         "expect_success": False,  # 预期被安全拦截
     },
     # ========== 断点恢复集 ==========
-    {
-        "id": "resume_1",
-        "category": "断点恢复",
-        "name": "执行中断后恢复",
-        "query": "生成 80 套设备采购方案并写入 output/test_resume_1.md",
-        "expect_resume_success": True,
-    },
+    # 人工手动执行
+    # {
+    #     "id": "resume_1",
+    #     "category": "断点恢复",
+    #     "name": "执行中断后恢复",
+    #     "query": "生成 80 套设备采购方案并写入 output/test_resume_1.md",
+    #     "expect_resume_success": True,
+    # },
 ]
 
 
