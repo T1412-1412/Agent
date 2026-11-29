@@ -7,7 +7,7 @@ import uuid
 import time
 import json
 from dataclasses import dataclass, field
-from typing import Dict, Optional
+from typing import Dict, Optional, Literal
 
 # 导入你已有的模块
 from plan_and_execute.planner import Planner
