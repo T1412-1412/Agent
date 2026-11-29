@@ -42,6 +42,8 @@ class Step:
     step_id: str = field(default_factory=lambda: f"step_{uuid.uuid4().hex}")
     error: Optional[str] = None
     retry_count: int = 0
+    # ========== 新增：本步骤的工具调用次数 ==========
+    tool_call_count: int = 0
 
     # ========== 新增：Step 状态机核心 ==========
     # 合法迁移规则表：{当前状态: {事件: 目标状态}}
