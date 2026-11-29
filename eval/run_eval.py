@@ -13,6 +13,8 @@ sys.path.append(str(Path(__file__).parent.parent))
 
 from api.depends import _init_global_components, get_session_manager
 from utils.logger_tool import logger
+from session.session_manager import SessionManager
+from agent_code.agent_with_plan_and_fsm import PlanAgent
 
 # 评测配置
 TEST_CASES = [
