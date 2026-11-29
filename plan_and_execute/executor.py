@@ -115,14 +115,6 @@ class Executor:
             except Exception as e:
                 step.retry_count += 1
                 step.error = f"第{i+1}轮异常：{e}"
-
-                # 统计本轮执行的工具调用总次数
-                total_tool_calls = 0
-                for msg in messages:
-                    if msg.get("role") == "tool":
-                        total_tool_calls += 1
-                step.tool_call_count = total_tool_calls
-
                 return self._after_try(step)
 
         # 内循环耗尽也走重试逻辑
