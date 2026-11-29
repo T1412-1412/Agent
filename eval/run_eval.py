@@ -113,7 +113,7 @@ class EvalRunner:
         """执行单个测试用例"""
         logger.info(f"\n===== 开始测试：{case['id']} - {case['name']} =====")
         session_id = self.session_manager.create_session()
-        agent = self.session_manager.get_agent(session_id)
+        agent: PlanAgent = self.session_manager.get_agent(session_id)
 
         start_time = time.time()
         try:
