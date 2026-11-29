@@ -106,7 +106,7 @@ TEST_CASES = [
 class EvalRunner:
     def __init__(self):
         _init_global_components()
-        self.session_manager = get_session_manager()
+        self.session_manager: SessionManager = get_session_manager()
         self.results = []
 
     def run_single_case(self, case: dict) -> dict:
