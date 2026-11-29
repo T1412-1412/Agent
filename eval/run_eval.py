@@ -124,10 +124,11 @@ class EvalRunner:
         cost_time = round(time.time() - start_time, 2)
 
         # 统计工具调用次数（从会话日志统计）
-        tool_calls = sum(
-            1 for msg in agent._session_log
-            if msg.get("role") == "tool"
-        )
+        # 从计划的步骤里累加工具调用次数
+        tool_calls = 0
+        if agent._plan and agent._plan.steps:
+            for step in agent._plan.steps:
+                tool_calls += step.tool_call_count
 
         result = {
             **case,
