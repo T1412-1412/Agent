@@ -131,6 +131,10 @@ class EvalRunner:
             for step in agent._plan.steps:
                 tool_calls += step.tool_call_count
 
+        # 重规划次数
+        if agent._plan and agent._plan.replan_count:
+            replan_count = agent._plan.replan_count
+
         result = {
             **case,
             "success": success,
