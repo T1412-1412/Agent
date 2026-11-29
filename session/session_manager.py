@@ -195,7 +195,7 @@ class SessionManager:
                 policy_config=policy_config,
             )
         else:
-            # ========== 默认：滑动窗口模式 ==========
+            # ========== 滑动窗口模式 ==========
             base_memory = SlidingWindowMemory(
                 policy_config=policy_config
             )
