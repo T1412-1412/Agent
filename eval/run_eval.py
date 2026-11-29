@@ -141,6 +141,7 @@ class EvalRunner:
             "error": error,
             "cost_time": cost_time,
             "tool_calls": tool_calls,
+            "replan_count": replan_count,
         }
         self.results.append(result)
 
