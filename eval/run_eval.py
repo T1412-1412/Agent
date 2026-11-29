@@ -169,6 +169,9 @@ class EvalRunner:
         success_count = sum(1 for r in self.results if r["success"])
         success_rate = round(success_count / total * 100, 1)
 
+        replan_count = sum(1 for r in self.results if r["replan_count"] >= 1)
+        replan_rate = round(replan_count / total * 100, 1)
+
         normal_cases = [r for r in self.results if r["category"] == "正常任务"]
         normal_success = sum(1 for r in normal_cases if r["success"])
         normal_success_rate = round(normal_success / len(normal_cases) * 100, 1) if normal_cases else 0
