@@ -431,6 +431,11 @@ class PlanAgent:
         for step in ready_steps:
             if step.status == StepStatus.PENDING:
                 self.executor.execute_step(self._plan, step)
+
+                # ★ 新增：先把执行轨迹写入 base_memory + transcript
+                for trace_msg in getattr(step, "execution_trace", []):
+                    self._record_runtime(trace_msg)
+                    
                 if step.result:
                     self._record_runtime({
                         "role": "assistant",
