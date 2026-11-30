@@ -132,9 +132,7 @@ class PlanAgent:
         self._final_answer: str = ""
         self._ltm_context: Optional[Dict] = None
 
-        # ========== 新增：持久化配置 ==========
         self.enable_checkpoint = enable_checkpoint
-        # 默认快照路径：按会话固定存储，可外部指定
         self.snapshot_path = snapshot_path or get_abs_path("history_messages/agent_snapshot.json")
         # 会话专属的历史文件目录，默认退回全局路径（兼容单会话场景）
         self._storage_dir = storage_dir or get_abs_path("history_messages")
@@ -433,7 +431,7 @@ class PlanAgent:
                 # ★ 新增：先把执行轨迹写入 base_memory + transcript
                 for trace_msg in getattr(step, "execution_trace", []):
                     self._record_runtime(trace_msg)
-                    
+
                 if step.result:
                     self._record_runtime({
                         "role": "assistant",
