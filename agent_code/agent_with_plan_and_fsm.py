@@ -159,7 +159,7 @@ class PlanAgent:
 
     def _persist_history(self) -> None:
         """会话历史 + 记忆快照落盘"""
-        file_path = os.path.join(self._storage_dir, "history_messages.json")   # ★ 变了
+        file_path = os.path.join(self._storage_dir, "history_messages.json")   # 需要改变，现在会话存储的路径已经变化
         try:
             os.makedirs(os.path.dirname(file_path), exist_ok=True)
             with open(file_path, "w", encoding="utf-8") as f:
