@@ -114,7 +114,9 @@ class Executor:
                 # 执行工具，得到结果
                 tool_results = run_tools_parallel(assistant_msg.tool_calls)
                 for tc in assistant_msg.tool_calls:
-                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": tool_results[tc.id]})
+                    tool_msg = {"role": "tool", "tool_call_id": tc.id, "content": tool_results[tc.id]}
+                    messages.append(tool_msg)
+                    step.execution_trace.append(tool_msg)  # ★ 捕获结果
 
             except Exception as e:
                 step.retry_count += 1
