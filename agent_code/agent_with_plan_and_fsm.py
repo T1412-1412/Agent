@@ -176,7 +176,7 @@ class PlanAgent:
         """从磁盘加载历史，幂等执行一次"""
         if self._history_inited:
             return
-        state_path = os.path.join(self._storage_dir, "memory_state.json")  # ★ 变了
+        state_path = os.path.join(self._storage_dir, "memory_state.json")  # 需要同步改变
         restored = False
         if hasattr(self.base_memory, "load_state"):
             restored = self.base_memory.load_state(state_path)
