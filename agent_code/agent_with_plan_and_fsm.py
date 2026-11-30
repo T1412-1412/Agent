@@ -412,6 +412,15 @@ class PlanAgent:
             return AgentState.FAILED
         self._plan.transition("start_exec")
         self._print_plan(self._plan)
+
+        # ★ 新增：Planner 摘要写入 base_memory + transcript
+        step_brief = "；".join(
+            f"{i + 1}.{s.description}" for i, s in enumerate(self._plan.steps)
+        )
+        self._record_runtime({
+            "role": "assistant",
+            "content": f"【任务计划】目标：{self._query}；共{len(self._plan.steps)}步：{step_brief}",
+        })
         return AgentState.EXECUTING
 
     def _handle_executing(self) -> AgentState:
