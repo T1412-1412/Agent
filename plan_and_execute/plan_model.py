@@ -272,6 +272,7 @@ def step_to_dict(step: Step) -> dict:
         "error": step.error,
         "retry_count": step.retry_count,
         "depends_on": step.depends_on.copy(),
+        "execution_trace": step.execution_trace,  # ★ 新增
     }
 
 def step_from_dict(data: dict) -> Step:
