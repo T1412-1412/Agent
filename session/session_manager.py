@@ -200,11 +200,7 @@ class SessionManager:
                 policy_config=policy_config
             )
 
-        # 长期记忆：MVP项目阶段，可以先按照会话隔离，每个会话有独立的向量库目录
-        # 后面做全局知识库时，可以改成共享全局向量库
-        long_term_memory = LongTermMemory(persist_dir=f"chroma_db/sessions/{session_id}")
-
-        return base_memory, long_term_memory
+        return base_memory
 
     def _build_agent(self, session_id) -> PlanAgent:
         """
