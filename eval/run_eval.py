@@ -105,8 +105,25 @@ TEST_CASES = [
 
 class EvalRunner:
     def __init__(self):
-        _init_global_components()
-        self.session_manager: SessionManager = get_session_manager()
+        # ========== 完全自主实例化所有组件，和 FastAPI 依赖体系完全解耦 ==========
+        # 1. 基础客户端
+        self.llm_client = LLMClient()
+        # 2. 工具检索器
+        self.tool_retriever = ToolRetriever(tool_registry)
+        # 3. 三大核心组件
+        self.planner = Planner(llm_client=self.llm_client)
+        self.executor = Executor(llm_client=self.llm_client, tool_retriever=self.tool_retriever)
+        self.reflector = Reflector(llm_client=self.llm_client)
+        # 4. 会话管理器
+        self.session_manager = SessionManager(
+            llm_client=self.llm_client,
+            tool_retriever=self.tool_retriever,
+            planner=self.planner,
+            executor=self.executor,
+            reflector=self.reflector,
+            session_timeout=7200,  # 评测用超时时间长一点
+            max_sessions=100
+        )
         self.results = []
 
     def run_single_case(self, case: dict) -> dict:
