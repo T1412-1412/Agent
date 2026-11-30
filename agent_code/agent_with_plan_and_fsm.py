@@ -168,7 +168,7 @@ class PlanAgent:
         except Exception as e:
             logger.error(f"会话记录保存失败：{e}")
         if hasattr(self.base_memory, "save_state"):
-            state_path = os.path.join(self._storage_dir, "memory_state.json")  # ★ 变了
+            state_path = os.path.join(self._storage_dir, "memory_state.json")  # 需要同步改变
             os.makedirs(os.path.dirname(state_path), exist_ok=True)
             self.base_memory.save_state(state_path)
 
