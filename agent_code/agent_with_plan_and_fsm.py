@@ -144,7 +144,7 @@ class PlanAgent:
 
     # ===================== 记忆体系 =====================
     def _load_history(self) -> List[Dict]:
-        file_path = os.path.join(self._storage_dir, "history_messages.json")   # ★ 变了
+        file_path = os.path.join(self._storage_dir, "history_messages.json")   # 需要改变，现在会话存储的路径已经变化，加载历史会话也要变化
         if os.path.exists(file_path):
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
