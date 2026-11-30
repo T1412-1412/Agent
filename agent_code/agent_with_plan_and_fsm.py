@@ -484,6 +484,19 @@ class PlanAgent:
             })
             return AgentState.FAILED
         if self._plan.status == PlanStatus.EXECUTING:
+            # ★ 新增：重规划成功摘要
+            new_steps = "；".join(
+                f"{i + 1}.{s.description}"
+                for i, s in enumerate(self._plan.steps)
+                if s.status == StepStatus.PENDING
+            )
+            self._record_runtime({
+                "role": "assistant",
+                "content": (
+                    f"【重规划】「{failed_desc}」失败（{failed_error}），"
+                    f"调整为：{new_steps or '无剩余步骤'}"
+                ),
+            })
             logger.info("重规划成功，返回执行")
             return AgentState.EXECUTING
         raise ValueError(f"重规划后出现意外状态：{self._plan.status.value}")
