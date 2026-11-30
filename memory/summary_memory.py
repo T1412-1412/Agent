@@ -15,12 +15,19 @@ from utils.count_tokens import count_tokens
 from utils.logger_tool import logger
 from memory.memory_policy import MemoryPolicyMixin
 from pydantic_schemas.memory_policy_schema import MemoryPolicyConfig
+from memory.validate_context_integrity import validate_context_integrity
 
 class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
-    def __init__(self, llm_client , chat_model: str, config: MemoryConfig, policy_config: MemoryPolicyConfig=None):
+    def __init__(
+            self,
+            llm_client ,
+            chat_model: str,
+            config: MemoryConfig,
+            policy_config: MemoryPolicyConfig=None
+    ):
         # 初始化策略，在记忆类的__init__中调用一次即可
         self._init_policy(policy_config)
-        self.config = config
+        self.memory_config = config
         # 全量原始历史，永远完整存储对话历史，持久化也存这个，绝不丢失原始数据
         self._history: List[Dict] = []
         # 摘要缓存，当前已经生成的历史摘要，只用来构建上下文，不参与持久化
@@ -31,7 +38,7 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
         self.summarizer = Summarizer(
             llm_client=llm_client,
             chat_model=chat_model,
-            max_summary_tokens=config.max_summary_tokens
+            config=config,
         )
 
     @property
@@ -68,7 +75,7 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
         """
         # 最近K轮的起始索引：总消息数 - 保留轮数*2（因为一轮对话是user + assistant/tool两条消息）
         # max的作用是，如果总消息数很少，那么最近K轮的起始索引就可能为负数，这里用max确保不会为负数
-        recent_strat_idx = max(0, len(self._history) - self.config.keep_recent_rounds*2)
+        recent_strat_idx = max(0, len(self._history) - self.memory_config.keep_recent_rounds*2)
         # 需要压缩的消息：从已摘要结束的位置 到 最近K轮开始的位置
         unsummarized = self._history[self._summarized_count:recent_strat_idx]
 
@@ -81,10 +88,10 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
             return None # 如果没有要压缩的消息，直接返回
 
         # 触发条件1：未摘要的消息达到了设定的轮次间隔
-        round_trigger = len(unsummarized) >= self.config.summary_round_interval*2
+        round_trigger = len(unsummarized) >= self.memory_config.summary_round_interval*2
         # 触发条件2：未摘要消息的 token 超过阈值（改这里！）/当前总上下文token超过阈值
         unsummarized_tokens = count_tokens(unsummarized)
-        token_trigger = unsummarized_tokens >= self.config.summary_token_threshold
+        token_trigger = unsummarized_tokens >= self.memory_config.summary_token_threshold
 
         if round_trigger or token_trigger:
             logger.info(f"触发摘要：未摘要消息{len(unsummarized)}条，未摘要token{unsummarized_tokens}")
@@ -99,11 +106,11 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
     def _do_summary(self, unsummarized: List[Dict]) -> None:
         """执行摘要，增量更新摘要缓存"""
         existing_summary_text = self._current_summary.summary_text if self._current_summary else ""
-        is_full_summary = not self.config.enable_incremental_summary
+        is_full_summary = not self.memory_config.enable_incremental_summary
         if is_full_summary:
             # 关闭增量摘要：从头覆盖所有旧消息
             existing_summary_text = ""
-            unsummarized = self._history[: max(0, len(self._history) - self.config.keep_recent_rounds * 2)]
+            unsummarized = self._history[: max(0, len(self._history) - self.memory_config.keep_recent_rounds * 2)]
 
         new_summary = self.summarizer.generate_summary(existing_summary_text, unsummarized)
         if new_summary:
@@ -125,7 +132,7 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
             logger.info(
                 f"摘要更新完成 | 覆盖 {self._summarized_count} 条原始消息({covered_tokens} token) "
                 f"→ 摘要 {summary_tokens} token，压缩率 {compression:.1%} | "
-                f"当前上下文 {current_context_tokens} token，占全量历史 {save_ratio:.1%}"
+                f"当前上下文 {current_context_tokens} token，全量历史{full_history_tokens} token，占全量历史 {save_ratio:.1%}"
             )
         # 摘要失败的话，什么都不做，自动降级为全量保留最近K轮（滑动窗口模式）
     def get_context(self) -> List[Dict]:
@@ -148,13 +155,32 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
             })
 
         # 3. 添加最近K轮原文（包含工具调用和结果，保证细节）
-        recent_strat_idx = max(0, len(self._history) - self.config.keep_recent_rounds * 2)
-        # 如果第一条是system，要跳过，避免重复放system
-        if self._history and self._history[0]["role"] == "system":
-            recent_strat_idx = max(1, recent_strat_idx)
-        context.extend(self._history[recent_strat_idx:])
+        recent_strat_idx = max(0, len(self._history) - self.memory_config.keep_recent_rounds * 2)
+        # 如果是system，要跳过，避免重复放system
+        i = 0
+        while self._history and self._history[i]["role"] == "system":
+            i += 1
+            recent_strat_idx = max(i, recent_strat_idx)
+
+        # 摘要消息 + system 先算预算
+        base_tokens = count_tokens(context)
+        available = int(agent_conf["max_token"] * 0.9) - base_tokens
+
+        recent = []
+        recent_tokens = 0
+        for msg in reversed(self._history[recent_strat_idx:]):
+            t = count_tokens([msg])
+            if recent_tokens + t > available:
+                break
+            recent.insert(0, msg)
+            recent_tokens += t
+        context.extend(recent)
+
+        # 上下文完整性校验
+        validate_context = validate_context_integrity(context)
+
         # 过滤上下文窗口：读取时策略处理：1.按优先级排序、2.分级配额淘汰、3.剥离元数据
-        policy_context = self.policy_filter_context(context)
+        policy_context = self.policy_filter_context(validate_context)
         return policy_context
 
     def restore_history(self, messages: List[Dict]) -> None:

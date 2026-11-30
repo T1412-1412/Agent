@@ -8,13 +8,18 @@ import time
 from typing import List, Dict, Optional
 from utils.logger_tool import logger
 from utils.count_tokens import count_tokens
-from pydantic_schemas.memory_schemas import SummaryResult
+from pydantic_schemas.memory_schemas import SummaryResult, MemoryConfig
 
 
 class Summarizer:
-    def __init__(self, llm_client, chat_model: str, max_summary_tokens: int = 500):
+    def __init__(
+            self,
+            llm_client,
+            chat_model: str,
+            config: MemoryConfig,
+    ):
         self.chat_model = chat_model
-        self.max_summary_tokens = max_summary_tokens
+        self.memory_config = config    # 摘要最大token限制不应该直接传入，而是通过memory_schemas中的memory_config传入
         self.llm_client = llm_client    # 复用现有的LLM客户端，和Agent用同一个
 
     # 核心摘要Prompt：工业级经过优化，明确要求保留关键信息、丢弃细节
@@ -24,7 +29,7 @@ class Summarizer:
 2. 必须丢弃的信息：重复内容、无关闲聊、工具调用的冗余细节、模型的思考过程
 3. 摘要要连贯，能让没看过原始对话的人快速理解前因后果
 4. 不要输出任何解释，直接输出摘要内容
-5. 摘要长度不要超过{max_tokens}字
+5. 摘要长度不要超过{max_summary_tokens}字
 
 如果提供了「已有摘要」，请在已有摘要的基础上，结合「新增对话」更新摘要，不要重复已有内容。
 已有摘要：
@@ -55,7 +60,7 @@ class Summarizer:
         messages_str = "\n".join(messages_text)
 
         prompt = self._SUMMARY_PROMPT.format(
-            max_tokens=self.max_summary_tokens,
+            max_summary_tokens=self.memory_config.max_summary_tokens,
             existing_summary=existing_summary if existing_summary else "无",
             new_messages=messages_str
         )
