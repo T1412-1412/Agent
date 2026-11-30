@@ -204,9 +204,7 @@ class PlanAgent:
         """运行时中间消息：写上下文+完整日志，不污染会话和长期记忆"""
         self.base_memory.add_message(msg)
         self._append_transcript(msg)
-        # ★ 新增：消息写入后检查摘要（不触发就不调 LLM）
-        if hasattr(self.base_memory, "maybe_summary"):
-            self.base_memory.maybe_summary()
+
 
     def _append_transcript(self, msg: Dict) -> None:
         """完整日志 JSONL 追加"""
