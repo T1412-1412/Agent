@@ -196,6 +196,9 @@ class PlanAgent:
         self._session_log.append(msg)
         self._append_transcript(msg)
         self.long_term_memory.add_message(msg)
+        # ★ 新增：消息写入后检查摘要（不触发就不调 LLM）
+        if hasattr(self.base_memory, "maybe_summary"):
+            self.base_memory.maybe_summary()
 
     def _record_runtime(self, msg: Dict) -> None:
         """运行时中间消息：写上下文+完整日志，不污染会话和长期记忆"""
