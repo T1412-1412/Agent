@@ -206,22 +206,22 @@ class MemoryPolicyMixin:
         读取时策略处理：1.按优先级排序、2.分级配额淘汰、3.剥离元数据
         在记忆类的get_context方法最后调用，返回最终给大模型的上下文
         """
-        # 1. 首先按优先级排序
-        sorted_context = self._sort_by_priority(context)
-
-        # 2. 排序后再进行分级配额淘汰
-        total_token = count_tokens(sorted_context)
-        max_total = sum(self.policy_config.level_token_quota.values())
-
-        while total_token > max_total and len(sorted_context) > 2:
-            worst_idx, worst_level = self._find_lowest_priority_index(sorted_context)
-            if worst_idx is None:
-                break
-            removed = sorted_context.pop(worst_idx)
-            total_token -= count_tokens([removed])
-            logger.debug(
-                f"淘汰 level={MemoryLevel(worst_level).name} 消息，剩余token {total_token}"
-            )
+        # # 1. 首先按优先级排序
+        # sorted_context = self._sort_by_priority(context)
+        #
+        # # 2. 排序后再进行分级配额淘汰
+        # total_token = count_tokens(sorted_context)
+        # max_total = sum(self.policy_config.level_token_quota.values())
+        #
+        # while total_token > max_total and len(sorted_context) > 2:
+        #     worst_idx, worst_level = self._find_lowest_priority_index(sorted_context)
+        #     if worst_idx is None:
+        #         break
+        #     removed = sorted_context.pop(worst_idx)
+        #     total_token -= count_tokens([removed])
+        #     logger.debug(
+        #         f"淘汰 level={MemoryLevel(worst_level).name} 消息，剩余token {total_token}"
+        #     )
 
         # 最后剥离metadata
         return self._strip_metadata(sorted_context)
