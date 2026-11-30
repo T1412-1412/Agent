@@ -669,4 +669,4 @@ class PlanAgent:
         logger.info(f"\n===== 计划生成完成，共{len(plan.steps)}步 =====")
         for i, step in enumerate(plan.steps, 1):
             deps = [plan.get_step(d).description for d in step.depends_on]
-            print(f"步骤{i}: {step.description}，依赖：{deps or '无'}")
+            logger.info(f"步骤{i}: {step.description}，依赖：{deps or '无'}")
