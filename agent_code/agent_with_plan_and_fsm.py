@@ -441,6 +441,9 @@ class PlanAgent:
                         "role": "assistant",
                         "content": f"【步骤完成】{step.description}：{step.result}",
                     })
+                # ★ 新增：单个 step 的全部消息写完后，只检查一次摘要
+                if hasattr(self.base_memory, "maybe_summary"):
+                    self.base_memory.maybe_summary()
         return AgentState.RESULT_PROCESSING
 
     def _handle_result_processing(self) -> AgentState:
