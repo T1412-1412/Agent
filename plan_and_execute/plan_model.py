@@ -44,6 +44,8 @@ class Step:
     retry_count: int = 0
     # ========== 新增：本步骤的工具调用次数 ==========
     tool_call_count: int = 0
+    # ★ 新增：本步骤的 ReAct 执行轨迹（assistant(tool_calls) + tool 结果）
+    execution_trace: list[dict] = field(default_factory=list)
 
     # ========== 新增：Step 状态机核心 ==========
     # 合法迁移规则表：{当前状态: {事件: 目标状态}}
