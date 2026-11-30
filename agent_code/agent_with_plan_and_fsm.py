@@ -110,7 +110,7 @@ class PlanAgent:
             long_term_memory: LongTermMemory,
             snapshot_path: str,
             enable_checkpoint: bool = True,
-            storage_dir: Optional[str] = None,  # ★ 新增：会话专属存储目录
+            storage_dir: Optional[str] = None,  # 会话专属存储目录
     ):
         # 底层能力组件
         self.llm_client = llm_client
