@@ -224,7 +224,7 @@ class SessionManager:
             executor=self.executor,
             reflector=self.reflector,
             base_memory=base_memory,
-            long_term_memory=long_term_memory,
+            long_term_memory=self.long_term_memory,
             # 传入独立快照路径
             snapshot_path=snapshot_path,
             # 全局配置是否开启断点
