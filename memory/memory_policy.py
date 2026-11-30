@@ -224,7 +224,7 @@ class MemoryPolicyMixin:
         #     )
 
         # 最后剥离metadata
-        return self._strip_metadata(sorted_context)
+        return self._strip_metadata(context)
 
     def policy_evict(self) -> None:
         """
