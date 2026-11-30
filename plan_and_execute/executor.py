@@ -104,8 +104,12 @@ class Executor:
                     logger.info(f"✅ 完成：{step.result[:100]}...")
                     return step
 
-                # 有工具调用：执行后把结果回传，进入下一轮
-                messages.append(assistant_msg.model_dump())
+                # 有工具调用：执行后把结果回传，进入下一轮，assistant 消息进 messages + trace
+                # exclude_none=True 让 assistant 消息只留 {"role", "tool_calls"}，避免 content=None 这类冗余字段进 trace。
+                assistant_dict = assistant_msg.model_dump(exclude_none=True)  # ★ exclude_none
+                messages.append(assistant_dict)
+                step.execution_trace.append(assistant_dict)  # ★ 捕获调用
+
                 logger.info(f"🔧 调用工具：{[tc.function.name for tc in assistant_msg.tool_calls]}")
                 # 执行工具，得到结果
                 tool_results = run_tools_parallel(assistant_msg.tool_calls)
