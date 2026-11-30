@@ -477,6 +477,11 @@ class PlanAgent:
         # ★ 加固：显式处理所有可能的返回状态，避免意外
         if self._plan.status == PlanStatus.FAILED:
             logger.info("重规划次数耗尽，进入失败终态")
+            # ★ 新增：重规划失败摘要
+            self._record_runtime({
+                "role": "assistant",
+                "content": f"【重规划失败】「{failed_desc}」失败（{failed_error}），重规划次数耗尽",
+            })
             return AgentState.FAILED
         if self._plan.status == PlanStatus.EXECUTING:
             logger.info("重规划成功，返回执行")
