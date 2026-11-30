@@ -81,6 +81,7 @@ class SessionManager:
         self.planner = planner
         self.executor = executor
         self.reflector = reflector
+        self.long_term_memory = LongTermMemory(persist_dir="chroma_db/long_term")
 
         # 会话配置
         self.session_timeout = session_timeout
