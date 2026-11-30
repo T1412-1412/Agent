@@ -151,7 +151,8 @@ class EvalRunner:
                 tool_calls += step.tool_call_count
 
         # 重规划次数
-        if agent._plan and agent._plan.replan_count:
+        replan_count = 0
+        if agent._plan and hasattr(agent._plan, "replan_count"):
             replan_count = agent._plan.replan_count
 
         result = {
