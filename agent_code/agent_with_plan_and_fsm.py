@@ -472,6 +472,11 @@ class PlanAgent:
         failed_step = self._plan.get_failed_step()
         if not failed_step:
             return AgentState.FAILED
+
+        # ★ 先记下失败信息（replan 会替换 plan，failed_step 引用仍有效但要提前取）
+        failed_desc = failed_step.description
+        failed_error = failed_step.error or "未知错误"
+
         self._plan = self.reflector.replan(self._plan, failed_step)
 
         # ★ 加固：显式处理所有可能的返回状态，避免意外
