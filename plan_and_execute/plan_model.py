@@ -285,6 +285,7 @@ def step_from_dict(data: dict) -> Step:
         error=data.get("error"),
         retry_count=data.get("retry_count", 0),
         depends_on=data.get("depends_on", []),
+        execution_trace=data.get("execution_trace", []),  # ★ 新增
     )
 
 def plan_to_dict(plan: Plan) -> dict:
