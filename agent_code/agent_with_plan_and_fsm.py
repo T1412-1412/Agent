@@ -666,7 +666,7 @@ class PlanAgent:
     # ===================== 辅助方法 =====================
     @staticmethod
     def _print_plan(plan: Plan) -> None:
-        print(f"\n===== 计划生成完成，共{len(plan.steps)}步 =====")
+        logger.info(f"\n===== 计划生成完成，共{len(plan.steps)}步 =====")
         for i, step in enumerate(plan.steps, 1):
             deps = [plan.get_step(d).description for d in step.depends_on]
             print(f"步骤{i}: {step.description}，依赖：{deps or '无'}")
