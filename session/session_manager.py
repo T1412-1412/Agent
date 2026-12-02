@@ -61,6 +61,8 @@ class SessionManager:
             planner: Planner,
             executor: Executor,
             reflector: Reflector,
+            long_term_memory: LongTermMemory,
+            embedding_client: EmbeddingClient,
             # 会话过期时间，单位秒，默认三十分钟无活动就过期
             session_timeout: int = 36000,
             # 最大同时存在的会话数量，防止内存爆掉
