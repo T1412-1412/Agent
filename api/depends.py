@@ -49,8 +49,11 @@ def _init_global_components() -> None:
     # 1. LLM 客户端
     _llm_client = LLMClient()
 
-    # 2. 工具检索器
-    _tool_retriever = ToolRetriever(tool_registry=tool_registry)
+    # 2. embedding客户端
+    _embedding_client = EmbeddingClient()
+
+    # 3. 长期记忆
+    _long_term_memory = LongTermMemory(embedding_client=_embedding_client)
 
     # 3. 规划器
     _planner = Planner(llm_client=_llm_client)
