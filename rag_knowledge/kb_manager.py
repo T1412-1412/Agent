@@ -31,6 +31,7 @@ class KnowledgeBaseManager:
 
     def __init__(
             self,
+            embedding_client: EmbeddingClient,
             base_persist_dir: str = "chroma_db/knowledge_bases",
             chunk_size: int = 500,
             chunk_overlap: int = 100,
