@@ -11,7 +11,7 @@ import json
 import os
 import shutil
 import tempfile
-from typing import Optional, Dict, Sequence
+from typing import Optional, Dict, Sequence, Any
 
 from utils.logger_tool import logger
 
@@ -59,8 +59,8 @@ class SessionStorage:
         return os.path.join(self._session_dir, self.TRANSCRIPT)
 
     # ==================== 读 ====================
-    def read_json(self, path: str) -> Optional[Dict]:
-        """读 JSON，不存在或解析失败返回 None"""
+    def read_json(self, path: str) -> Optional[Any]:
+        """读 JSON，不存在或解析失败返回 None。返回类型可能是 dict / list / 标量，由调用方判断"""
         if not os.path.exists(path):
             return None
         try:
@@ -71,8 +71,11 @@ class SessionStorage:
             return None
 
     # ==================== 写 ====================
-    def write_json_atomic(self, path: str, data: Dict) -> bool:
-        """原子写 JSON：临时文件 + os.replace，杜绝写一半崩溃"""
+    def write_json_atomic(self, path: str, data: Any) -> bool:
+        """
+        原子写 JSON：临时文件 + os.replace，杜绝写一半崩溃
+        data 可以是任何可 JSON 序列化的结构（dict / list / ...）
+        """
         try:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with tempfile.NamedTemporaryFile(
