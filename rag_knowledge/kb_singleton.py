@@ -6,6 +6,7 @@ import threading
 from typing import Optional
 from rag_knowledge.kb_manager import KnowledgeBaseManager
 from utils.logger_tool import logger
+from client.embedding_client import EmbeddingClient
 
 _instance: Optional[KnowledgeBaseManager] = None
 _lock = threading.Lock()
