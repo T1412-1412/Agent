@@ -12,7 +12,7 @@ _instance: Optional[KnowledgeBaseManager] = None
 _lock = threading.Lock()
 
 
-def get_global_kb_manager() -> KnowledgeBaseManager:
+def get_global_kb_manager(embedding_client: EmbeddingClient) -> KnowledgeBaseManager:
     """获取全局唯一的 KnowledgeBaseManager 实例（线程安全的懒加载）"""
     global _instance
     if _instance is None:
