@@ -199,8 +199,6 @@ class PlanAgent:
     def _finalize(self, answer: str) -> str:
         """终态统一收口：写答案 → 摘要 → 刷盘 → 清理快照"""
         self._record_message({"role": "assistant", "content": answer})
-        if hasattr(self.base_memory, "maybe_summary"):
-            self.base_memory.maybe_summary()
         self.long_term_memory.flush()
         self._persist_history()
 
