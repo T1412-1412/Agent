@@ -10,7 +10,7 @@ from typing import Generator
 
 # 导入你已有的所有核心组件
 from client.llm_client import LLMClient
-from client.embedding_client import EmbeddingClient
+from client.embedding_client import get_global_embedding_client
 from memory.long_term_memory import LongTermMemory
 from tools.tool_retriever import ToolRetriever
 from tools.tool_registry import tool_registry
@@ -31,6 +31,7 @@ _planner = None
 _executor = None
 _reflector = None
 _session_manager = None
+_kb_manager = None
 _initialized = False
 
 
@@ -40,7 +41,7 @@ def _init_global_components() -> None:
     程序启动时调用一次，懒加载模式，第一次访问才初始化
     """
     global _llm_client, _tool_retriever, _planner, _executor, _reflector
-    global _session_manager, _initialized, _embedding_client, _long_term_memory
+    global _session_manager, _initialized, _embedding_client, _long_term_memory, _kb_manager
 
     if _initialized:
         return  # 已经初始化过，直接返回
@@ -50,7 +51,7 @@ def _init_global_components() -> None:
     _llm_client = LLMClient()
 
     # 2. embedding客户端
-    _embedding_client = EmbeddingClient()
+    _embedding_client = get_global_embedding_client()
 
     # 3. 长期记忆
     _long_term_memory = LongTermMemory(embedding_client=_embedding_client)
@@ -79,7 +80,7 @@ def _init_global_components() -> None:
         max_sessions=100,
     )
     # ★ 不再 new，直接触发单例初始化，保证和工具层用同一个
-    get_global_kb_manager(embedding_client=_embedding_client)
+    _kb_manager = get_global_kb_manager()
 
     _initialized = True
 
@@ -100,4 +101,4 @@ def get_kb_manager() -> Generator[KnowledgeBaseManager, None, None]:
     FastAPI 依赖函数：返回知识库管理器实例
     """
     _init_global_components()
-    yield get_global_kb_manager(embedding_client=_embedding_client)
+    yield _kb_manager
