@@ -1,3 +1,4 @@
+from memory.session_storage import SessionStorage
 from typing import List, Dict
 import tiktoken
 from utils.config_tool import agent_conf
@@ -125,6 +126,25 @@ class SlidingWindowMemory(BaseMemory, MemoryPolicyMixin):
         cleaned = [m for m in messages if isinstance(m, dict)]
         self._history = cleaned # 追加改为赋值，安全，也是为了状态机的恢复
         logger.info(f"恢复历史 {len(cleaned)} 条到 SlidingWindowMemory")
+
+    def save_state(self, storage: SessionStorage) -> bool:
+        """滑动窗口状态只有 _history，直接写入 memory_state 槽位"""
+        return storage.write_json_atomic(
+            storage.memory_state_path,
+            {"history": self._history},
+        )
+
+    def load_state(self, storage: SessionStorage) -> bool:
+        """从 storage 恢复滑动窗口历史"""
+        data = storage.read_json(storage.memory_state_path)
+        if not data:
+            return False
+        history = [m for m in data.get("history", []) if isinstance(m, dict)]
+        if not history:
+            return False
+        self._history = history
+        logger.info(f"滑动窗口状态恢复：历史 {len(self._history)} 条")
+        return True
 
     def clear(self) -> None:
         """清空历史记忆，保留系统提示词"""
