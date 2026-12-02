@@ -10,6 +10,8 @@ from typing import Generator
 
 # 导入你已有的所有核心组件
 from client.llm_client import LLMClient
+from client.embedding_client import EmbeddingClient
+from memory.long_term_memory import LongTermMemory
 from tools.tool_retriever import ToolRetriever
 from tools.tool_registry import tool_registry
 from plan_and_execute.planner import Planner
