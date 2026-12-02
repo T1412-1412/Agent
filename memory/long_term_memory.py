@@ -24,6 +24,7 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
     """
     def __init__(
             self,
+            embedding_client: EmbeddingClient,
             policy_config: MemoryPolicyConfig = None,
             persist_dir: str = None,
             top_k: int = 3,
