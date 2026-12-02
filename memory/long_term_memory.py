@@ -5,6 +5,7 @@
 设计原则：单一职责——只做记忆业务逻辑，向量存取完全交给VectorStore
 """
 
+from memory.session_storage import SessionStorage
 import threading
 import hashlib
 import os
@@ -122,6 +123,21 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         其权威数据源是向量库，初始化时已自动加载，无需从磁盘恢复。
         """
         return
+
+    def save_state(self, storage: SessionStorage) -> bool:
+        """
+        长期记忆全局一份，不参与会话级持久化。
+        权威数据源是向量库，写入由 flush() 负责。
+        返回 True 表示"无需保存"，语义上是成功。
+        """
+        return True
+
+    def load_state(self, storage: SessionStorage) -> bool:
+        """
+        长期记忆不从会话存储恢复（初始化时已从向量库加载）。
+        返回 False 让调用方知道"没有会话级状态需要恢复"。
+        """
+        return False
 
     def clear(self) -> None:
         """清空所有长期记忆"""
