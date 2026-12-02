@@ -15,7 +15,7 @@ class ToolRetriever:
     def __init__(self, tool_registry: dict, embedding_client: EmbeddingClient):
         self.tool_registry = tool_registry
         self.tool_name = list(tool_registry.keys())
-        self.embedding_client = embedding_client or EmbeddingClient()
+        self.embedding_client = embedding_client
 
         # 存储每个工具的向量，key是工具名
         self.tool_embeddings = {}
