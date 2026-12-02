@@ -70,6 +70,8 @@ def _init_global_components() -> None:
     # 6. 会话管理器（核心）
     _session_manager = SessionManager(
         llm_client=_llm_client,
+        embedding_client=_embedding_client,
+        long_term_memory=_long_term_memory,
         tool_retriever=_tool_retriever,
         planner=_planner,
         executor=_executor,
