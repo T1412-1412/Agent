@@ -4,8 +4,6 @@
 """
 
 from memory.session_storage import SessionStorage
-import json
-import os
 import time
 from typing import List, Dict, Optional
 from memory.base_memory import BaseMemory

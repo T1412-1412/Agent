@@ -7,10 +7,7 @@ agent主循环：规划 + FSM架构 + 中断持久化恢复
 from memory.session_storage import SessionStorage
 from enum import Enum
 from typing import List, Dict, Optional
-import os
-import json
 import time
-import tempfile
 from plan_and_execute.planner import Planner
 from plan_and_execute.executor import Executor
 from plan_and_execute.reflector import Reflector
@@ -158,7 +155,7 @@ class PlanAgent:
             # 只收 user/assistant，不污染对话备份
             self._session_log = [
                 m for m in self.base_memory.history
-                if m.get("role") in ("user", "assistant")
+                if m.get("role") in ("user", "assistant") and not m.get("tool_calls")
             ]
         self._history_inited = True
 
