@@ -24,6 +24,8 @@ from utils.logger_tool import logger
 # 全局单例组件（只初始化一次）
 # 注意，这些都是无状态组件，程序启动时创建一次，全程复用
 _llm_client = None
+_embedding_client = None
+_long_term_memory = None
 _tool_retriever = None
 _planner = None
 _executor = None
