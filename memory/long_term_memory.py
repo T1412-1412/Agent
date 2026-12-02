@@ -5,6 +5,7 @@
 设计原则：单一职责——只做记忆业务逻辑，向量存取完全交给VectorStore
 """
 
+import threading
 import hashlib
 import os
 from typing import List, Dict, Optional
@@ -67,6 +68,9 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         # 缓冲阈值，攒够多少触发一次批量写入
         self._flush_threshold = 5
 
+        # 给长期记忆加锁，防止多并发情况下丢失消失
+        self._lock = threading.Lock()
+
         logger.info(f"长期记忆初始化完成，当前记忆条目数：{self.vector_store.count()}")
 
     # ====== 实现BaseMemory抽象接口 ======
@@ -82,22 +86,21 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
     def add_message(self, message: Dict) -> None:
         """
         添加单条消息到写入缓冲
-        注意：不是立刻写入向量库，先缓冲，满足条件在批量落盘
+        ★ 全程持锁：policy_add_message 里的 _dedup_cache 也是共享可变状态，必须一起保护
         """
-        # 先过策略层，敏感检测、打元数据、去重
-        processed_msg = self.policy_add_message(message)
-        if processed_msg is None:
-            return None
+        with self._lock:
+            # 先过策略层，敏感检测、打元数据、去重
+            processed_msg = self.policy_add_message(message)
+            if processed_msg is None:
+                return None
 
-        # 只有核心事实级以上的消息，才进入待写缓冲
-        msg_level = processed_msg.get("metadata", {}).get("level", MemoryLevel.PROCESS)
-        if msg_level <= MemoryLevel.CORE_FACT:
-            self._pending_buffer.append(processed_msg)
-            logger.debug(f"消息加入长期记忆写入缓冲，当前缓冲长度：{len(self._pending_buffer)}")
+            msg_level = processed_msg.get("metadata", {}).get("level", MemoryLevel.PROCESS)
+            if msg_level <= MemoryLevel.CORE_FACT:
+                self._pending_buffer.append(processed_msg)
+                logger.debug(f"消息加入长期记忆写入缓冲，当前缓冲长度：{len(self._pending_buffer)}")
 
-        # 缓冲达到阈值，触发一次批量写入
-        if len(self._pending_buffer) >= self._flush_threshold:
-            self.flush()
+            if len(self._pending_buffer) >= self._flush_threshold:
+                self._flush_locked()  # ★ 调用内部版本，不再重复加锁
         return None
 
     def add_messages(self, messages: List[Dict]) -> None:
@@ -153,39 +156,42 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         return clean
 
     def flush(self) -> None:
+        """外部调用入口：加锁后执行真正的 flush"""
+        with self._lock:
+            self._flush_locked()
+
+    def _flush_locked(self) -> None:
         """
-        把缓冲里的消息批量写入向量库
-        调用时机：缓冲满、对话结束、手动强制调用
+        真正的 flush 逻辑，调用方必须已持有 self._lock
+        ★ 快照切换：先把 _pending_buffer 换走再处理，遍历期间新消息进新 buffer，不丢不崩
         """
         if not self._pending_buffer:
             return
 
+        # ★ 关键：快照切换，替代原 finally 里的 self._pending_buffer = []
+        buffer_snapshot = self._pending_buffer
+        self._pending_buffer = []
+
         try:
-            # 1. 提炼记忆条目：只存有效内容，不存完整消息结构
             documents = []
             metadatas = []
             ids = []
 
-            for msg in self._pending_buffer:
+            for msg in buffer_snapshot:
                 content = msg.get("content", "").strip()
                 if not content:
                     continue
 
                 documents.append(content)
-                # 元数据保留：消息级别、角色、时间戳
                 metadata = msg.get("metadata", {})
                 metadata["role"] = msg.get("role", "")
                 metadatas.append(self._sanitize_metadata(metadata))
-                # 用内容哈希做ID，天然去重，相同内容不会重复写入
-                long_memory_msg_id  = hashlib.md5(content.encode("utf-8")).hexdigest()
+                long_memory_msg_id = hashlib.md5(content.encode("utf-8")).hexdigest()
                 if long_memory_msg_id not in ids:
                     ids.append(long_memory_msg_id)
 
-            # 2. 批量向量化
-            embeddings = self.embedding_client.embedding_batch(documents)
-
-            # 3. 批量写入向量库
             if documents:
+                embeddings = self.embedding_client.embedding_batch(documents)
                 self.vector_store.add(
                     documents=documents,
                     metadatas=metadatas,
@@ -195,10 +201,10 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
                 logger.info(f"长期记忆批量写入完成，共{len(documents)}条")
 
         except Exception as e:
+            # 保持原语义：失败降级丢弃，不影响主流程
+            # 如需失败重试，可改为 self._pending_buffer = buffer_snapshot + self._pending_buffer
+            # 但会让持续失败时 buffer 无限增长，不推荐
             logger.error(f"长期记忆写入失败：{str(e)}，自动降级，不影响主流程")
-        finally:
-            # 无论成功失败，清空缓存，避免重复写入
-            self._pending_buffer = []
 
     def retrieve(self, query:str) -> List[Dict]:
         """
