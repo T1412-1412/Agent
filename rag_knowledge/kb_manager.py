@@ -44,7 +44,7 @@ class KnowledgeBaseManager:
         os.makedirs(self.base_persist_dir, exist_ok=True)
 
         # 复用全局向量化客户端
-        self.embedding_client = EmbeddingClient()
+        self.embedding_client = embedding_client
 
         # 初始化分片器
         self.text_splitter = RecursiveCharacterTextSplitter(
