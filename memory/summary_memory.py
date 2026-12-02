@@ -77,6 +77,9 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
         # 最近K轮的起始索引：总消息数 - 保留轮数*2（因为一轮对话是user + assistant/tool两条消息）
         # max的作用是，如果总消息数很少，那么最近K轮的起始索引就可能为负数，这里用max确保不会为负数
         recent_strat_idx = max(0, len(self._history) - self.memory_config.keep_recent_rounds*2)
+        # ★ 切点对齐：recent 区不能以 tool 开头
+        while recent_strat_idx > 0 and self._history[recent_strat_idx].get("role") == "tool":
+            recent_strat_idx -= 1
         # 需要压缩的消息：从已摘要结束的位置 到 最近K轮开始的位置
         unsummarized = self._history[self._summarized_count:recent_strat_idx]
 
