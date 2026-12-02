@@ -12,7 +12,7 @@ class ToolRetriever:
     工具检索器：根据用户问题，语义召回最相关的TopK个工具
     底层原理：文本向量化 + 余弦相似度计算
     """
-    def __init__(self, tool_registry: dict, embedding_client: Optional[EmbeddingClient] = None):
+    def __init__(self, tool_registry: dict, embedding_client: EmbeddingClient):
         self.tool_registry = tool_registry
         self.tool_name = list(tool_registry.keys())
         self.embedding_client = embedding_client or EmbeddingClient()
