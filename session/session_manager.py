@@ -15,7 +15,6 @@ from plan_and_execute.executor import Executor
 from plan_and_execute.reflector import Reflector
 from agent_code.agent_with_plan_and_fsm import PlanAgent
 from client.llm_client import LLMClient
-from client.embedding_client import EmbeddingClient
 from tools.tool_retriever import ToolRetriever
 from memory.sliding_window import SlidingWindowMemory
 from memory.long_term_memory import LongTermMemory
@@ -63,7 +62,6 @@ class SessionManager:
             executor: Executor,
             reflector: Reflector,
             long_term_memory: LongTermMemory,
-            embedding_client: EmbeddingClient,
             # 会话过期时间，单位秒，默认三十分钟无活动就过期
             session_timeout: int = 36000,
             # 最大同时存在的会话数量，防止内存爆掉
@@ -85,7 +83,6 @@ class SessionManager:
         self.executor = executor
         self.reflector = reflector
         self.long_term_memory = long_term_memory
-        self.embedding_client = embedding_client
 
         # 会话配置
         self.session_timeout = session_timeout
@@ -212,7 +209,7 @@ class SessionManager:
         为指定会话创建独立的 FSM PlanAgent实例
         复用全局组件，只创建会话独有的记忆和快照路径
         """
-        base_memory, long_term_memory = self._create_session_memory(session_id)
+        base_memory = self._create_session_memory(session_id)
 
         # ★ 新增 1：给这个会话建专属目录
         session_dir = get_abs_path(f"history_messages/sessions/{session_id}")
