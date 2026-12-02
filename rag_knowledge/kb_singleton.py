@@ -18,7 +18,7 @@ def get_global_kb_manager(embedding_client: EmbeddingClient) -> KnowledgeBaseMan
     if _instance is None:
         with _lock:
             if _instance is None:
-                _instance = KnowledgeBaseManager()
+                _instance = KnowledgeBaseManager(embedding_client=embedding_client)
     # 临时调试
     logger.debug(f"[KB单例] id={id(_instance)}")
     return _instance
