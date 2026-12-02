@@ -188,3 +188,15 @@ class EmbeddingClient:
 
         zero = self._zero_vector()
         return [v if v is not None else zero for v in vectors]
+
+# 给 EmbeddingClient 也做全局单例
+import threading
+_instance = None
+_lock = threading.Lock()
+def get_global_embedding_client() -> "EmbeddingClient":
+    global _instance
+    if _instance is None:
+        with _lock:
+            if _instance is None:
+                _instance = EmbeddingClient()
+    return _instance
