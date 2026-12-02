@@ -15,6 +15,7 @@ from plan_and_execute.executor import Executor
 from plan_and_execute.reflector import Reflector
 from agent_code.agent_with_plan_and_fsm import PlanAgent
 from client.llm_client import LLMClient
+from client.embedding_client import EmbeddingClient
 from tools.tool_retriever import ToolRetriever
 from memory.sliding_window import SlidingWindowMemory
 from memory.long_term_memory import LongTermMemory
