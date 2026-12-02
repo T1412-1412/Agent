@@ -79,7 +79,7 @@ def _init_global_components() -> None:
         max_sessions=100,
     )
     # ★ 不再 new，直接触发单例初始化，保证和工具层用同一个
-    get_global_kb_manager()
+    get_global_kb_manager(embedding_client=_embedding_client)
 
     _initialized = True
 
