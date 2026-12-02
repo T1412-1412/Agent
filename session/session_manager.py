@@ -83,7 +83,8 @@ class SessionManager:
         self.planner = planner
         self.executor = executor
         self.reflector = reflector
-        self.long_term_memory = LongTermMemory()
+        self.long_term_memory = long_term_memory
+        self.embedding_client = embedding_client
 
         # 会话配置
         self.session_timeout = session_timeout
