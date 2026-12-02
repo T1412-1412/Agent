@@ -64,7 +64,7 @@ def _init_global_components() -> None:
     # 6. 执行器
     _executor = Executor(llm_client=_llm_client, tool_retriever=_tool_retriever)
 
-    # 5. 反思器重规划器
+    # 7. 反思器重规划器
     _reflector = Reflector(llm_client=_llm_client)
 
     # 6. 会话管理器（核心）
