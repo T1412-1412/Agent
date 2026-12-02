@@ -61,7 +61,7 @@ def _init_global_components() -> None:
     # 5. 规划器
     _planner = Planner(llm_client=_llm_client)
 
-    # 4. 执行器
+    # 6. 执行器
     _executor = Executor(llm_client=_llm_client, tool_retriever=_tool_retriever)
 
     # 5. 反思器重规划器
