@@ -56,7 +56,7 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         )
 
         # 3. 初始化向量化客户端
-        self.embedding_client = EmbeddingClient()
+        self.embedding_client = embedding_client
 
         # 4. 召回策略配置
         self.top_k = top_k
