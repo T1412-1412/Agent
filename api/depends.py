@@ -55,7 +55,10 @@ def _init_global_components() -> None:
     # 3. 长期记忆
     _long_term_memory = LongTermMemory(embedding_client=_embedding_client)
 
-    # 3. 规划器
+    # 4. 工具检索器
+    _tool_retriever = ToolRetriever(tool_registry=tool_registry, embedding_client=_embedding_client)
+
+    # 5. 规划器
     _planner = Planner(llm_client=_llm_client)
 
     # 4. 执行器
