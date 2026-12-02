@@ -2,6 +2,8 @@
 会话管理器：实现多会话隔离，每个会话拥有独立的agent和记忆
 设计原则：无状态组件全局共享，有状态组件会话隔离
 """
+import shutil  # 不再需要（SessionStorage 内部处理）
+from memory.session_storage import SessionStorage
 import os
 import uuid
 import time
@@ -153,12 +155,15 @@ class SessionManager:
 
         migrated = 0
         for entry in os.listdir(sessions_root):
-            session_dir = os.path.join(sessions_root, entry)
-            # 跳过非目录和 registry 文件
-            if not os.path.isdir(session_dir) or entry.startswith("_"):
+            if entry.startswith("_"):
                 continue
-            # 只有包含快照的目录才算有效会话
-            if not os.path.exists(os.path.join(session_dir, "agent_snapshot.json")):
+            session_dir = os.path.join(sessions_root, entry)
+            if not os.path.isdir(session_dir):
+                continue
+
+            # ★ 用 SessionStorage 判断有效性（多文件标记，不依赖快照）
+            storage = SessionStorage(session_dir, create=False)
+            if not storage.is_valid_session():
                 continue
 
             self._sessions[entry] = SessionInfo(
@@ -205,18 +210,13 @@ class SessionManager:
         return base_memory
 
     def _build_agent(self, session_id) -> PlanAgent:
-        """
-        为指定会话创建独立的 FSM PlanAgent实例
-        复用全局组件，只创建会话独有的记忆和快照路径
-        """
+        """为指定会话创建独立的 PlanAgent 实例"""
         base_memory = self._create_session_memory(session_id)
 
-        # ★ 新增 1：给这个会话建专属目录
-        session_dir = get_abs_path(f"history_messages/sessions/{session_id}")
-        os.makedirs(session_dir, exist_ok=True)
-
-        # ★ 新增 2：快照也放进这个专属目录（原来放在 snapshots/ 下）
-        snapshot_path = os.path.join(session_dir, "agent_snapshot.json")
+        # ★ 构造存储层，注入给 PlanAgent
+        storage = SessionStorage(
+            get_abs_path(f"history_messages/sessions/{session_id}")
+        )
 
         agent = PlanAgent(
             llm_client=self.llm_client,
@@ -226,11 +226,8 @@ class SessionManager:
             reflector=self.reflector,
             base_memory=base_memory,
             long_term_memory=self.long_term_memory,
-            # 传入独立快照路径
-            snapshot_path=snapshot_path,
-            # 全局配置是否开启断点
+            storage=storage,  # ★ 替代 snapshot_path + storage_dir
             enable_checkpoint=self.enable_checkpoint,
-            storage_dir=session_dir,  # ★ 新增 3：把专属目录传给 PlanAgent
         )
         return agent
 
@@ -327,30 +324,21 @@ class SessionManager:
         return len(expired_ids)
 
     def remove_session(self, session_id: str) -> bool:
-        """手动删除指定会话，同时清理快照文件"""
+        """手动删除指定会话：删整个会话目录 + registry 条目"""
         if session_id not in self._sessions:
             return False
 
-        session_info = self._sessions[session_id]
-        agent = session_info.agent
+        # ★ 通过 storage 删整个目录（含 snapshot / memory_state / history_messages / transcript）
+        storage = SessionStorage(
+            get_abs_path(f"history_messages/sessions/{session_id}"),
+            create=False,
+        )
+        storage.remove_session()
 
-        # ★ 兼容 agent=None（懒加载还没触发）：用约定路径找快照
-        if agent is not None and hasattr(agent, "snapshot_path"):
-            snapshot_path = agent.snapshot_path
-        else:
-            snapshot_path = get_abs_path(
-                f"history_messages/sessions/{session_id}/agent_snapshot.json"
-            )
-
-        if os.path.exists(snapshot_path):
-            try:
-                os.remove(snapshot_path)
-                logger.debug(f"删除会话快照：{snapshot_path}")
-            except Exception as e:
-                logger.warning(f"清理会话快照失败：{e}")
+        # 长期记忆是全局的（chroma_db/long_term），不随会话删除
 
         self._sessions.pop(session_id)
-        self._save_registry()  # ★ 新增：删除同步到磁盘
+        self._save_registry()
         logger.info(f"手动删除会话：{session_id}")
         return True
 
