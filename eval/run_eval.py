@@ -4,17 +4,24 @@ Agent 轻量评测脚本
 """
 import os
 import sys
-import json
 import time
 from pathlib import Path
 
+from agent_code.agent_with_plan_and_fsm import PlanAgent
 # 项目根目录加入路径
 sys.path.append(str(Path(__file__).parent.parent))
 
-from api.depends import _init_global_components, get_session_manager
-from utils.logger_tool import logger
+# ========== 直接导入核心组件，自己实例化，不依赖全局变量 ==========
+from client.llm_client import LLMClient
+from tools.tool_retriever import ToolRetriever
+from plan_and_execute.planner import Planner
+from plan_and_execute.executor import Executor
+from plan_and_execute.reflector import Reflector
 from session.session_manager import SessionManager
-from agent_code.agent_with_plan_and_fsm import PlanAgent
+from utils.logger_tool import logger
+from tools.tool_registry import tool_registry
+from client.embedding_client import get_global_embedding_client   # ★ 新增
+from memory.long_term_memory import LongTermMemory                # ★ 新增
 
 # 评测配置
 TEST_CASES = [
@@ -56,6 +63,22 @@ TEST_CASES = [
         "category": "正常任务",
         "name": "完整采购方案生成",
         "query": "根据 product_quote 生成 100 套设备采购方案，计算三套配置含税总价，推荐最优并写入 output/test_normal_5.md",
+        "expect_tools": ["search_knowledge_base", "calculator", "write_file"],
+        "expect_success": True,
+    },
+    {
+        "id": "normal_6",
+        "category": "正常任务",
+        "name": "完整采购方案生成，增加难度版",
+        "query": "根据 product_quote 知识库中的报价信息，为采购 120 套设备生成三套配置方案（经济型/标准型/高配型）：1. 每套方案分别计算设备总价、13%增值税、5%安装服务费，得出最终总价；2. 对比三套方案的总价，推荐性价比最高的一套；3. 如果某套方案总价超过 200 万预算阈值，自动降低配置档位重新计算，直到符合预算；4. 最终把方案对比表和推荐结论，写入output/test_normal_6.md",
+        "expect_tools": ["search_knowledge_base", "calculator", "write_file"],
+        "expect_success": True,
+    },
+    {
+        "id": "normal_7",
+        "category": "正常任务",
+        "name": "完整采购方案生成，增加难度版",
+        "query": "根据 product_quote 知识库计算120套设备的采购方案，要求：1. 先查询经济型、标准型、高配型三个型号的单价；2. 分别计算每套的含税含服务费总价；3. 查询北京的天气情况，评估对物流交货周期的影响；4. 综合价格和物流影响，推荐最优方案；5. 把最终方案写入 output/test_normal_7.md",
         "expect_tools": ["search_knowledge_base", "calculator", "write_file"],
         "expect_success": True,
     },
@@ -108,8 +131,12 @@ class EvalRunner:
         # ========== 完全自主实例化所有组件，和 FastAPI 依赖体系完全解耦 ==========
         # 1. 基础客户端
         self.llm_client = LLMClient()
+        self.embedding_client = get_global_embedding_client()  # ★ 全局单例
+
+        # 长期记忆（全局一份，评测也共享）
+        self.long_term_memory = LongTermMemory(embedding_client=self.embedding_client)
         # 2. 工具检索器
-        self.tool_retriever = ToolRetriever(tool_registry)
+        self.tool_retriever = ToolRetriever(tool_registry, embedding_client=self.embedding_client)
         # 3. 三大核心组件
         self.planner = Planner(llm_client=self.llm_client)
         self.executor = Executor(llm_client=self.llm_client, tool_retriever=self.tool_retriever)
@@ -121,11 +148,11 @@ class EvalRunner:
             planner=self.planner,
             executor=self.executor,
             reflector=self.reflector,
+            long_term_memory=self.long_term_memory,
             session_timeout=7200,  # 评测用超时时间长一点
             max_sessions=100
         )
         self.results = []
-
     def run_single_case(self, case: dict) -> dict:
         """执行单个测试用例"""
         logger.info(f"\n===== 开始测试：{case['id']} - {case['name']} =====")
