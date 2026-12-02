@@ -4,13 +4,13 @@ agent主循环：规划 + FSM架构 + 中断持久化恢复
 新增能力：检查点自动保存、原子写入、断点续跑、幂等恢复
 """
 
+from memory.session_storage import SessionStorage
 from enum import Enum
 from typing import List, Dict, Optional
 import os
 import json
 import time
 import tempfile
-
 from plan_and_execute.planner import Planner
 from plan_and_execute.executor import Executor
 from plan_and_execute.reflector import Reflector
@@ -108,9 +108,8 @@ class PlanAgent:
             reflector: Reflector,
             base_memory: BaseMemory,
             long_term_memory: LongTermMemory,
-            snapshot_path: str,
+            storage: SessionStorage,  # ★ 替代 snapshot_path + storage_dir
             enable_checkpoint: bool = True,
-            storage_dir: Optional[str] = None,  # 会话专属存储目录
     ):
         # 底层能力组件
         self.llm_client = llm_client
@@ -132,52 +131,23 @@ class PlanAgent:
         self._final_answer: str = ""
         self._ltm_context: Optional[Dict] = None
 
+        # ★ 存储层：所有文件路径和读写都走它
+        self.storage = storage
         self.enable_checkpoint = enable_checkpoint
-        self.snapshot_path = snapshot_path or get_abs_path("history_messages/agent_snapshot.json")
-        # 会话专属的历史文件目录，默认退回全局路径（兼容单会话场景）
-        self._storage_dir = storage_dir or get_abs_path("history_messages")
 
         # 历史加载
         self._init_history_from_disk()
 
     # ===================== 记忆体系 =====================
     def _load_history(self) -> List[Dict]:
-        file_path = os.path.join(self._storage_dir, "history_messages.json")   # 需要改变，现在会话存储的路径已经变化，加载历史会话也要变化
-        if os.path.exists(file_path):
-            try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    messages = json.load(f)
-                logger.debug("历史记录加载成功")
-                return messages
-            except Exception as e:
-                logger.error(f"加载历史记录失败：{e}")
-                return []
-        logger.debug("历史记录不存在")
-        return []
-
-    def _persist_history(self) -> None:
-        """会话历史 + 记忆快照落盘"""
-        file_path = os.path.join(self._storage_dir, "history_messages.json")   # 需要改变，现在会话存储的路径已经变化
-        try:
-            os.makedirs(os.path.dirname(file_path), exist_ok=True)
-            with open(file_path, "w", encoding="utf-8") as f:
-                json.dump(self._session_log, f, ensure_ascii=False)
-            logger.info("会话记录持久化完成")
-        except Exception as e:
-            logger.error(f"会话记录保存失败：{e}")
-        if hasattr(self.base_memory, "save_state"):
-            state_path = os.path.join(self._storage_dir, "memory_state.json")  # 需要同步改变
-            os.makedirs(os.path.dirname(state_path), exist_ok=True)
-            self.base_memory.save_state(state_path)
+        """从 storage 读对话备份"""
+        return self.storage.read_json(self.storage.history_path) or []
 
     def _init_history_from_disk(self) -> None:
         """从磁盘加载历史，幂等执行一次"""
         if self._history_inited:
             return
-        state_path = os.path.join(self._storage_dir, "memory_state.json")  # 需要同步改变
-        restored = False
-        if hasattr(self.base_memory, "load_state"):
-            restored = self.base_memory.load_state(state_path)
+        restored = self.base_memory.load_state(self.storage)
         if not restored:
             history = self._load_history()
             if history:
@@ -185,8 +155,31 @@ class PlanAgent:
                 self.base_memory.restore_history(history)
                 logger.info(f"历史记忆注入完成，共 {len(history)} 条")
         if not self._session_log and restored:
-            self._session_log = self.base_memory.history
+            # 只收 user/assistant，不污染对话备份
+            self._session_log = [
+                m for m in self.base_memory.history
+                if m.get("role") in ("user", "assistant")
+            ]
         self._history_inited = True
+
+    def _persist_history(self) -> None:
+        """会话历史 + 记忆快照落盘"""
+        if self._session_log:
+            ok = self.storage.write_json_atomic(
+                self.storage.history_path, self._session_log
+            )
+            if ok:
+                logger.info("会话记录持久化完成")
+        else:
+            logger.warning("session_log 为空，跳过 history_messages.json 写入")
+        self.base_memory.save_state(self.storage)
+
+    def _append_transcript(self, msg: Dict) -> None:
+        """完整日志 JSONL 追加"""
+        self.storage.append_jsonl(
+            self.storage.transcript_path,
+            {"timestamp": time.time(), "message": msg},
+        )
 
     def _record_message(self, msg: Dict) -> None:
         """四路全写：上下文 + 会话日志 + 完整日志 + 长期记忆"""
@@ -203,18 +196,6 @@ class PlanAgent:
         self.base_memory.add_message(msg)
         self._append_transcript(msg)
 
-
-    def _append_transcript(self, msg: Dict) -> None:
-        """完整日志 JSONL 追加"""
-        try:
-            transcript_path = os.path.join(self._storage_dir, "transcript.jsonl")  # ★ 变了
-            os.makedirs(os.path.dirname(transcript_path), exist_ok=True)
-            with open(transcript_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"timestamp": time.time(), "message": msg},
-                                   ensure_ascii=False) + "\n")
-        except Exception as e:
-            logger.error(f"完整日志追加失败：{e}")
-
     def _finalize(self, answer: str) -> str:
         """终态统一收口：写答案 → 摘要 → 刷盘 → 清理快照"""
         self._record_message({"role": "assistant", "content": answer})
@@ -223,13 +204,9 @@ class PlanAgent:
         self.long_term_memory.flush()
         self._persist_history()
 
-        # 终态后清理快照，避免残留旧状态
-        if self.enable_checkpoint and os.path.exists(self.snapshot_path):
-            try:
-                os.remove(self.snapshot_path)
-                logger.debug("任务完成，清理快照文件")
-            except Exception as e:
-                logger.warning(f"清理快照失败：{e}")
+        # 终态后清理快照（任务级生命周期，PlanAgent 自己的事）
+        if self.enable_checkpoint:
+            self.storage.remove_file(self.storage.snapshot_path)
 
         return answer
 
@@ -283,16 +260,13 @@ class PlanAgent:
 
     # ===================== 新增：检查点持久化核心 =====================
     def _save_checkpoint(self) -> None:
-        """
-        原子写入检查点快照
-        先写临时文件，写完再重命名，杜绝写一半崩溃损坏文件
-        """
-        if not self.enable_checkpoint:
+        """原子写入快照，同时同步写 memory_state（保证断点续跑一致）"""
+        if not self.enable_checkpoint or self._plan is None:
             return
-        if self._plan is None:
-            return  # 还有生成计划，不需要保存
-
         try:
+            # ★ 同步写 memory_state.json（和快照同一时刻）
+            self.base_memory.save_state(self.storage)
+
             snapshot = {
                 "snapshot_version": SNAPSHOT_VERSION,
                 "timestamp": time.time(),
@@ -300,66 +274,42 @@ class PlanAgent:
                 "query": self._query,
                 "plan_data": plan_to_dict(self._plan),
                 "session_log": self._session_log.copy(),
-                "memory_history": self.base_memory.history.copy(),  # ★ 新增：全量，断点续跑用
+                # 保留 memory_history 作为向后兼容（旧版本快照没有 memory_state）
+                "memory_history": self.base_memory.history.copy(),
             }
-
-            # 原子写入，同目录下写临时文件，成功后再rename
-            dir_name = os.path.dirname(self.snapshot_path)
-            os.makedirs(dir_name, exist_ok=True)
-
-            with tempfile.NamedTemporaryFile(
-                mode="w",
-                encoding="utf-8",
-                dir=dir_name,
-                delete=False,
-                suffix=".tmp"
-            ) as f:
-                json.dump(snapshot, f, ensure_ascii=False, indent=2)
-                tmp_path = f.name
-
-            os.replace(tmp_path, self.snapshot_path)
+            self.storage.write_json_atomic(
+                self.storage.snapshot_path, snapshot
+            )
             logger.debug(f"检查点保存完成，状态：{self._agent_state.value}")
-
         except Exception as e:
             logger.warning(f"保存检查点失败：{e}，不影响主流程")
 
     def load_checkpoint(self) -> bool:
-        """
-        从快照文件恢复完整运行时状态
-        返回 True 表示恢复成功，False 表示无快照或恢复失败
-        """
-        if not os.path.exists(self.snapshot_path):
+        """从快照恢复完整运行时状态"""
+        snapshot = self.storage.read_json(self.storage.snapshot_path)
+        if not snapshot:
+            return False
+        if snapshot.get("snapshot_version", 0) != SNAPSHOT_VERSION:
+            logger.warning("快照版本不兼容，忽略")
             return False
 
         try:
-            with open(self.snapshot_path, "r", encoding="utf-8") as f:
-                snapshot = json.load(f)
-
-            # 版本校验：版本不兼容直接放弃
-            if snapshot.get("snapshot_version", 0) != SNAPSHOT_VERSION:
-                logger.warning("快照版本不兼容，忽略")
-                return False
-
-            # 恢复基础字段
             self._agent_state = AgentState(snapshot["agent_state"])
             self._query = snapshot["query"]
-
-            # 重建 Plan 对象
             self._plan = plan_from_dict(snapshot["plan_data"])
-
-            # 恢复会话日志 + 注入短期记忆
-            # session_log 照常恢复（_persist_history 要用）
             self._session_log = snapshot.get("session_log", [])
 
-            # 优先用全量历史恢复 base_memory
-            memory_history = snapshot.get("memory_history", [])
-            if memory_history:
-                self.base_memory.restore_history(memory_history)
-            elif self._session_log:
-                # 向后兼容：老快照没有 memory_history，退回 session_log
-                self.base_memory.restore_history(self._session_log)
+            # ★ 优先走 load_state（和快照同步写的，粒度完整）
+            restored = self.base_memory.load_state(self.storage)
 
-            # 重新召回长期记忆（向量库持久化，不需要存快照里）
+            # 降级：老快照没有 memory_state.json，退回 memory_history
+            if not restored:
+                memory_history = snapshot.get("memory_history", [])
+                if memory_history:
+                    self.base_memory.restore_history(memory_history)
+                elif self._session_log:
+                    self.base_memory.restore_history(self._session_log)
+
             self._ltm_context = self.long_term_memory.build_memory_context(self._query)
 
             logger.info(
@@ -367,7 +317,6 @@ class PlanAgent:
                 f"计划进度：{sum(1 for s in self._plan.steps if s.status == StepStatus.DONE)}/{len(self._plan.steps)}"
             )
             return True
-
         except Exception as e:
             logger.error(f"加载快照失败：{e}，将从头开始执行")
             return False
@@ -557,7 +506,6 @@ class PlanAgent:
             self._agent_state = AgentState.INIT
             self._plan = None
             self._final_answer = ""
-            self._session_log = []
             # 记忆保留历史对话，不清空；如果需要全新任务可注释下面这行
             # self.base_memory.clear()
 
@@ -594,7 +542,6 @@ class PlanAgent:
             self._agent_state = AgentState.INIT
             self._plan = None
             self._final_answer = ""
-            self._session_log = []
             # 记忆保留历史对话，不清空；如果需要全新任务可注释下面这行
             # self.base_memory.clear()
 
