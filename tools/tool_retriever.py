@@ -1,5 +1,3 @@
-from typing import Optional
-
 import numpy as np
 from client.embedding_client import EmbeddingClient
 from utils.config_tool import agent_conf
