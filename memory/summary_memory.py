@@ -3,6 +3,7 @@
 核心特性：全量历史永久保留，增量摘要，双触发策略，失败自动降级
 """
 
+from memory.session_storage import SessionStorage
 import json
 import os
 import time
@@ -191,49 +192,40 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
         self._history = cleaned # 追加改为赋值，安全，也是为了状态机的恢复
         logger.info(f"恢复历史 {len(cleaned)} 条到 SummaryMemory")
 
-    def save_state(self, path: str) -> bool:
-        """
-        持久化摘要恢复所需的完整状态。
-        存 policy 后的 _history（与 _summarized_count 索引对齐）+ 摘要 + 覆盖计数
-        """
+    def save_state(self, storage: SessionStorage) -> bool:
+        """保存完整状态到 storage 的 memory_state 槽位"""
         try:
             data = {
-                "history": self._history,  # ← 注意是 _history，不是外部传入的 session_log
+                "history": self._history,
                 "summarized_count": self._summarized_count,
                 "summary": self._current_summary.model_dump() if self._current_summary else None,
                 "saved_at": time.time(),
             }
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False)
-            logger.info(
-                f"摘要状态已保存：历史 {len(self._history)} 条，"
-                f"摘要覆盖 {self._summarized_count} 条"
-            )
-            return True
+            ok = storage.write_json_atomic(storage.memory_state_path, data)
+            if ok:
+                logger.info(
+                    f"摘要状态已保存：历史 {len(self._history)} 条，"
+                    f"摘要覆盖 {self._summarized_count} 条"
+                )
+            return ok
         except Exception as e:
             logger.error(f"保存摘要状态失败：{e}")
             return False
 
-    def load_state(self, path: str) -> bool:
-        """
-        恢复摘要状态。返回 True 时 Agent 不应再调用 restore_history。
-        """
-        if not os.path.exists(path):
+    def load_state(self, storage: SessionStorage) -> bool:
+        """从 storage 的 memory_state 槽位恢复完整状态"""
+        data = storage.read_json(storage.memory_state_path)
+        if not data:
             return False
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-
             history = [m for m in data.get("history", []) if isinstance(m, dict)]
             if not history:
                 return False
 
-            # 一致性校验：summarized_count 必须在 [0, len(history)] 内
             summarized_count = data.get("summarized_count", 0)
             summarized_count = max(0, min(summarized_count, len(history)))
 
-            self._history = history  # 注意是覆盖（=），不是 extend
+            self._history = history
             self._summarized_count = summarized_count
             if data.get("summary"):
                 self._current_summary = SummaryResult(**data["summary"])
