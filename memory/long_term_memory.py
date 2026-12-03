@@ -117,12 +117,6 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         """
         return []
 
-    def restore_history(self, messages: List[Dict]) -> None:
-        """
-        长期记忆不依赖外部历史：
-        其权威数据源是向量库，初始化时已自动加载，无需从磁盘恢复。
-        """
-        return
 
     def save_state(self, storage: SessionStorage) -> bool:
         """
