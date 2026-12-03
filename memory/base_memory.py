@@ -37,14 +37,6 @@ class BaseMemory(ABC):
         """获取传给大模型的上下文（压缩/截断后）"""
         pass
 
-    @abstractmethod
-    def restore_history(self, messages: List[Dict]) -> None:
-        """
-        精确恢复历史（不重跑 policy）：
-        - 内存型记忆：精确赋值
-        - 外部存储型：空操作
-        """
-        pass
 
     @abstractmethod
     def save_state(self, storage: "SessionStorage") -> bool:
