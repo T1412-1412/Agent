@@ -144,19 +144,22 @@ class PlanAgent:
         """从磁盘加载历史，幂等执行一次"""
         if self._history_inited:
             return
-        restored = self.base_memory.load_state(self.storage)
-        if not restored:
-            history = self._load_history()
-            if history:
-                self._session_log = history
-                self.base_memory.restore_history(history)
-                logger.info(f"历史记忆注入完成，共 {len(history)} 条")
-        if not self._session_log and restored:
-            # 只收 user/assistant，不污染对话备份
-            self._session_log = [
-                m for m in self.base_memory.history
-                if m.get("role") in ("user", "assistant") and not m.get("tool_calls")
-            ]
+
+        # ① _session_log 无条件从 history_messages.json 恢复
+        self._session_log = self._load_history()
+
+        # ② _history：优先 load_state，失败降级从 history_messages.json 灌入
+        if not self.base_memory.load_state(self.storage):
+            if self._session_log:
+                for msg in self._session_log:
+                    self.base_memory.add_message(msg)
+                logger.warning(
+                    f"memory_state.json 缺失，降级从 history_messages.json "
+                    f"恢复 _history {len(self._session_log)} 条"
+                )
+            else:
+                logger.info("无持久化历史，从零开始")
+
         self._history_inited = True
 
     def _persist_history(self) -> None:
@@ -269,8 +272,6 @@ class PlanAgent:
                 "query": self._query,
                 "plan_data": plan_to_dict(self._plan),
                 "session_log": self._session_log.copy(),
-                # 保留 memory_history 作为向后兼容（旧版本快照没有 memory_state）
-                "memory_history": self.base_memory.history.copy(),
             }
             self.storage.write_json_atomic(
                 self.storage.snapshot_path, snapshot
@@ -292,19 +293,10 @@ class PlanAgent:
             self._agent_state = AgentState(snapshot["agent_state"])
             self._query = snapshot["query"]
             self._plan = plan_from_dict(snapshot["plan_data"])
+            # _session_log 用快照覆盖（因为快照内的_session_log比 history_messages.json 新）
             self._session_log = snapshot.get("session_log", [])
 
-            # ★ 优先走 load_state（和快照同步写的，粒度完整）
-            restored = self.base_memory.load_state(self.storage)
-
-            # 降级：老快照没有 memory_state.json，退回 memory_history
-            if not restored:
-                memory_history = snapshot.get("memory_history", [])
-                if memory_history:
-                    self.base_memory.restore_history(memory_history)
-                elif self._session_log:
-                    self.base_memory.restore_history(self._session_log)
-
+            # 长期记忆召回
             self._ltm_context = self.long_term_memory.build_memory_context(self._query)
 
             logger.info(
