@@ -23,7 +23,6 @@ from memory.base_memory import BaseMemory
 from memory.long_term_memory import LongTermMemory
 from utils.config_tool import agent_conf
 from utils.logger_tool import logger
-from utils.path_tool import get_abs_path
 
 
 # ==============================================
