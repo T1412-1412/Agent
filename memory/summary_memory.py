@@ -185,13 +185,6 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
         policy_context = self.policy_filter_context(validate_context)
         return policy_context
 
-    def restore_history(self, messages: List[Dict]) -> None:
-        """精确恢复：不重跑 policy、不触发摘要，直接灌入 _history"""
-        if not messages:
-            return
-        cleaned = [m for m in messages if isinstance(m, dict)]
-        self._history = cleaned # 追加改为赋值，安全，也是为了状态机的恢复
-        logger.info(f"恢复历史 {len(cleaned)} 条到 SummaryMemory")
 
     def save_state(self, storage: SessionStorage) -> bool:
         """保存完整状态到 storage 的 memory_state 槽位"""
