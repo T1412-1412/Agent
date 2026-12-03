@@ -2,7 +2,7 @@
 会话管理器：实现多会话隔离，每个会话拥有独立的agent和记忆
 设计原则：无状态组件全局共享，有状态组件会话隔离
 """
-import shutil  # 不再需要（SessionStorage 内部处理）
+
 from memory.session_storage import SessionStorage
 import os
 import uuid
