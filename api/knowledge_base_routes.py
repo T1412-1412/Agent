@@ -17,7 +17,7 @@ from api.schemas import (
     UploadDocumentResponse,
 )
 from api.depends import get_kb_manager
-from rag_knowledge.kb_manager import KnowledgeBaseManager
+from rag_knowledge.kb_manager import KnowledgeBaseManager, _is_valid_kb_name
 from utils.logger_tool import logger
 
 # 路由前缀统一
@@ -64,8 +64,12 @@ def create_knowledge_base(
     - kb_name: 知识库名称，英文/数字/下划线，作为唯一标识
     """
     # 简单合法性校验
-    if not kb_name or len(kb_name) > 50 or not kb_name.replace("_", "").isalnum():
-        raise HTTPException(status_code=400, detail="知识库名称不合法，只能包含字母、数字、下划线，长度不超过50")
+    # ★ 复用 kb_manager 的统一校验规则，和底层保持一致
+    if not _is_valid_kb_name(kb_name):
+        raise HTTPException(
+            status_code=400,
+            detail="知识库名称不合法：小写字母开头，3-63 位，只允许小写字母、数字、下划线"
+        )
 
     try:
         # 懒加载机制：第一次访问就自动创建，这里主动触发一次
