@@ -551,9 +551,10 @@ class PlanAgent:
     # 流式输出的run方法
     def run_stream(self, query: str, resume: bool = True):
         """
-        面试演示版流式运行
+        流式运行
         事件顺序：status(规划中) → plan(步骤清单) → status(执行第X步) → step(第X步完成) → ... → content(逐字答案) → done
         """
+        start_time = time.time()
         self._query = query
         pushed_step_ids = set()  # 已推送的步骤ID，去重，就在这里初始化
 
@@ -697,6 +698,7 @@ class PlanAgent:
 
         # 4. 收尾（带保护）
         self._safe_finalize(self._final_answer)
+        logger.info(f"任务总耗时：{time.time() - start_time}秒")
         yield {"event": "done", "data": ""}
 
     # ===================== 辅助方法 =====================
