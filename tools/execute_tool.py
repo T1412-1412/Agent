@@ -1,9 +1,20 @@
-import json
 import time
 from tools.tool_registry import tool_registry
 from utils.config_tool import agent_conf
 from utils.logger_tool import logger
 
+
+# 不可重试的异常：参数错误、文件不存在、权限问题等，重试也不会成功
+NON_RETRYABLE_EXCEPTIONS = (
+    ValueError,             # 参数值错（如 "abc" 传给 float）
+    TypeError,              # 参数类型错
+    KeyError,               # 缺失必填参数
+    FileNotFoundError,      # 文件不存在
+    PermissionError,        # 权限不足
+    IsADirectoryError,      # 路径是目录不是文件
+    NotADirectoryError,     # 路径是文件不是目录
+    UnicodeDecodeError,     # 编码错误
+)
 
 # 工具执行函数
 # 核心改变，给执行工具函数增加重试逻辑，执行失败自动重试
@@ -21,6 +32,13 @@ def execute_tool(tool_name: str, tool_args: dict) -> str|None:
             cost = time.time() - start
             logger.info(f"工具 {tool_name} 调用完成，耗时 {cost:.2f}s，结果 {result}")
             return f"工具 {tool_name} 调用成功，结果 {str(result)}"
+        except NON_RETRYABLE_EXCEPTIONS as e:
+            # ★ 不可重试：参数错误、文件不存在等，直接返回
+            logger.error(f"工具 {tool_name} 不可重试异常：{str(e)}")
+            return (
+                f"错误：工具 {tool_name} 调用失败（不可重试异常），"
+                f"参数 {tool_args}，错误信息：{str(e)}"
+            )
         except Exception as e:
             # 如果工具执行失败，进行重试
             if attempt < agent_conf["max_retry"] - 1:
