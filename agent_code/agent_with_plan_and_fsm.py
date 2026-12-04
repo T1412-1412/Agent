@@ -354,6 +354,19 @@ class PlanAgent:
         })
         return AgentState.EXECUTING
 
+    def _after_step_executed(self, step) -> None:
+        """步骤执行后统一收口：写 trace + 结果 + 检查摘要。
+        _handle_executing 和 run_stream 都调它，保证两条路径记忆写入一致。"""
+        for trace_msg in getattr(step, "execution_trace", []):
+            self._record_runtime(trace_msg)
+        if step.result:
+            self._record_runtime({
+                "role": "assistant",
+                "content": f"【步骤完成】{step.description}：{step.result}",
+            })
+        if hasattr(self.base_memory, "maybe_summary"):
+            self.base_memory.maybe_summary()
+
     def _handle_executing(self) -> AgentState:
         logger.info("[FSM] EXECUTING 步骤执行中")
         ready_steps = self._plan.get_ready_step()
@@ -363,18 +376,7 @@ class PlanAgent:
             if step.status == StepStatus.PENDING:
                 self.executor.execute_step(self._plan, step)
 
-                # ★ 新增：先把执行轨迹写入 base_memory + transcript
-                for trace_msg in getattr(step, "execution_trace", []):
-                    self._record_runtime(trace_msg)
-
-                if step.result:
-                    self._record_runtime({
-                        "role": "assistant",
-                        "content": f"【步骤完成】{step.description}：{step.result}",
-                    })
-                # ★ 新增：单个 step 的全部消息写完后，只检查一次摘要
-                if hasattr(self.base_memory, "maybe_summary"):
-                    self.base_memory.maybe_summary()
+                self._after_step_executed(step)   # ★ 公共收口
         return AgentState.RESULT_PROCESSING
 
     def _handle_result_processing(self) -> AgentState:
@@ -463,6 +465,43 @@ class PlanAgent:
             self._query, extra_context, self._ltm_context
         )
 
+    # 全局异常处理
+    def _run_handler(self, handle_name: str) -> Optional[AgentState]:
+        """带异常保护的 handler 执行。
+        异常时强转 FAILED 并保存检查点，返回 None 通知调用方 break。
+        正常时返回 next_state，调用方负责 _transition。"""
+        try:
+            return getattr(self, handle_name)()
+        except Exception as e:
+            logger.error(
+                f"[FSM] 状态 {self._agent_state.value} handler 执行异常：{e}",
+                exc_info=True,
+            )
+            # 强转 FAILED（不走 _transition，避免迁移表拒绝导致二次异常）
+            self._agent_state = AgentState.FAILED
+            self._save_checkpoint()  # 保存失败现场，供排查
+            return None
+
+    def _safe_end_state(self) -> None:
+        """终态处理（completed/failed）带异常保护，异常不穿透到接口层"""
+        try:
+            if self._agent_state == AgentState.COMPLETED:
+                self._handle_completed()
+            else:
+                self._handle_failed()
+        except Exception as e:
+            logger.error(f"[FSM] 终态处理异常：{e}", exc_info=True)
+            self._final_answer = self._final_answer or f"任务处理失败：{e}"
+
+    def _safe_finalize(self, answer: str) -> str:
+        """终态收口带异常保护，落盘失败也不让接口 500"""
+        try:
+            return self._finalize(answer)
+        except Exception as e:
+            logger.error(f"[FSM] 终态收口异常：{e}", exc_info=True)
+            return answer
+
+
     # ===================== handler 分发表 =====================
     _HANDLERS = {
         AgentState.INIT: "_handle_init",
@@ -492,24 +531,22 @@ class PlanAgent:
             self._agent_state = AgentState.INIT
             self._plan = None
             self._final_answer = ""
-            # 记忆保留历史对话，不清空；如果需要全新任务可注释下面这行
-            # self.base_memory.clear()
 
         # 主循环：从当前状态继续流转
         while self._agent_state not in (AgentState.COMPLETED, AgentState.FAILED):
             handle_name = self._HANDLERS.get(self._agent_state)
             if handle_name is None:
                 raise ValueError(f"没有为状态 {self._agent_state.value} 注册 handler")
-            next_state = getattr(self, handle_name)()
+            next_state = self._run_handler(handle_name)
+            if next_state is None:
+                # handler 异常，已强转 FAILED
+                break
             self._transition(next_state)
 
-        # 终态副作用
-        if self._agent_state == AgentState.COMPLETED:
-            self._handle_completed()
-        else:
-            self._handle_failed()
+        # 终态处理（completed/failed）和收口带异常保护
+        self._safe_end_state()
 
-        return self._finalize(self._final_answer)
+        return self._safe_finalize(self._final_answer)
 
     # 流式输出的run方法
     def run_stream(self, query: str, resume: bool = True):
@@ -544,7 +581,9 @@ class PlanAgent:
             if current_state == AgentState.PLANNING:
                 # 规划阶段：先推状态，执行完推完整计划
                 yield {"event": "status", "data": "任务规划中"}
-                next_state = getattr(self, handle_name)()
+                next_state = self._run_handler(handle_name)
+                if next_state is None:
+                    break
                 self._transition(next_state)
 
                 # 规划完成，推送步骤清单
@@ -568,7 +607,18 @@ class PlanAgent:
                     yield {"event": "status", "data": f"执行第 {step_index} 步：{step.description[:20]}..."}
 
                     # 执行这一步
-                    self.executor.execute_step(self._plan, step)
+                    # 单步执行 + 异常保护
+                    try:
+                        self.executor.execute_step(self._plan, step)
+                        self._after_step_executed(step)  # ★ 和 _handle_executing 一致
+                    except Exception as e:
+                        logger.error(
+                            f"[FSM] 步骤执行异常 step={step.description}：{e}",
+                            exc_info=True,
+                        )
+                        self._agent_state = AgentState.FAILED
+                        self._save_checkpoint()
+                        break
 
                     # 步骤完成，推送 step 事件
                     if step.status == StepStatus.DONE and step.step_id not in pushed_step_ids:
@@ -582,14 +632,16 @@ class PlanAgent:
                         }
                         pushed_step_ids.add(step.step_id)
 
-                # 跳转到结果处理状态
-                next_state = AgentState.RESULT_PROCESSING
-                self._transition(next_state)
+                # 跳转到结果处理状态 异常时已强转 FAILED，不再 transition
+                if self._agent_state != AgentState.FAILED:
+                    self._transition(AgentState.RESULT_PROCESSING)
 
             elif current_state == AgentState.REFLECTING:
                 # 重规划阶段
                 yield {"event": "status", "data": "执行失败，复盘重规划中"}
-                next_state = getattr(self, handle_name)()
+                next_state = self._run_handler(handle_name)
+                if next_state is None:
+                    break
                 self._transition(next_state)
 
                 # 重规划完成后，推送新的步骤清单
@@ -607,7 +659,9 @@ class PlanAgent:
                     AgentState.RESULT_PROCESSING: "处理执行结果",
                 }.get(current_state, "处理中")
                 yield {"event": "status", "data": status_text}
-                next_state = getattr(self, handle_name)()
+                next_state = self._run_handler(handle_name)
+                if next_state is None:
+                    break
                 self._transition(next_state)
 
         # 3. 终态：流式输出最终答案
@@ -621,21 +675,28 @@ class PlanAgent:
             ]
 
             full_answer = ""
-            for delta in self.llm_client.chat_completion_stream(
-                    model=agent_conf["chat_model"],
-                    messages=summary_msgs
-            ):
-                full_answer += delta
-                yield {"event": "content", "data": delta}
+            try:
+                for delta in self.llm_client.chat_completion_stream(
+                        model=agent_conf["chat_model"],
+                        messages=summary_msgs
+                ):
+                    full_answer += delta
+                    yield {"event": "content", "data": delta}
+            except Exception as e:
+                logger.error(f"[FSM] 流式生成最终答案异常：{e}", exc_info=True)
+                fallback = "\n".join(done_steps) or f"生成失败：{e}"
+                yield {"event": "content", "data": fallback}
+                full_answer = fallback
 
             self._final_answer = full_answer
             self._plan.final_answer = full_answer
         else:
-            self._handle_failed()
+            # 失败兜底（带保护）
+            self._safe_end_state()
             yield {"event": "content", "data": self._final_answer}
 
-        # 4. 收尾
-        self._finalize(self._final_answer)
+        # 4. 收尾（带保护）
+        self._safe_finalize(self._final_answer)
         yield {"event": "done", "data": ""}
 
     # ===================== 辅助方法 =====================
