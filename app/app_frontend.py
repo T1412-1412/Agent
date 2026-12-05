@@ -149,74 +149,77 @@ if prompt := st.chat_input("输入任务指令，例如：根据 product_quote �
     # 本轮助手回复
     with chat_container:
         with st.chat_message("assistant"):
-            output_placeholder = st.empty()
-            full_text = ""
-            current_placeholder = output_placeholder
+            # ★ 三个独立区域
+            status_ph = st.empty()       # 状态栏（顶部固定，每次覆盖）
+            content_ph = None            # 最终答案（延迟创建）
+
+            full_text = ""               # 用于保存到 session_state（含过程 + 答案）
+            answer_text = ""             # 最终答案累积（只用于 content_ph）
 
             try:
                 with requests.post(
                     f"{API_BASE}/sessions/{st.session_state.session_id}/chat-stream",
                     json={"query": prompt, "resume": True},
                     stream=True,
-                    timeout=300
+                    timeout=300,
                 ) as resp:
                     if resp.status_code != 200:
                         full_text = f"❌ 请求失败：{resp.text}"
-                        output_placeholder.markdown(full_text)
+                        status_ph.error(full_text)
                     else:
                         for line in resp.iter_lines(decode_unicode=True):
                             if not line or not line.startswith("data: "):
                                 continue
-
                             try:
                                 event = json.loads(line[len("data: "):])
                                 event_type = event["type"]
                                 event_data = event["data"]
-                            except:
+                            except Exception:
                                 continue
 
-                            # ========== 1. 状态提示：临时显示 ==========
+                            # ========== 1. 状态提示：覆盖顶部状态栏 ==========
                             if event_type == "status":
-                                status_text = f"\n⏳ {event_data}\n"
-                                current_placeholder.markdown(full_text + status_text)
+                                status_ph.markdown(f"⏳ *{event_data}*")
 
-                            # ========== 2. 规划完成：逐字打出计划 ==========
+                            # ========== 2. 规划完成：新建 placeholder，只打计划 ==========
                             elif event_type == "plan":
-                                # 拼接计划文本
+                                status_ph.empty()
                                 plan_text = "\n**📋 执行计划**\n\n"
                                 for s in event_data["steps"]:
                                     plan_text += f"{s['index']}. {s['desc']}\n"
                                 plan_text += "\n---\n"
-
-                                # 逐字打出计划
-                                current_placeholder.empty()
                                 full_text += plan_text
-                                current_placeholder = st.empty()
-                                type_text(current_placeholder, full_text, speed=0.002)
+                                plan_ph = st.empty()                    # ★ 新建
+                                type_text(plan_ph, plan_text, speed=0.002)   # ★ 只打 plan_text
 
-                            # ========== 3. 单步完成：逐字打出步骤结果 ==========
+                            # ========== 3. 单步完成：新建 placeholder，只打步骤 ==========
                             elif event_type == "step":
+                                status_ph.empty()
                                 step_text = f"\n✅ 步骤{event_data['index']}完成：{event_data['summary']}\n"
                                 full_text += step_text
-                                current_placeholder.empty()
-                                current_placeholder = st.empty()
-                                type_text(current_placeholder, full_text, speed=0.002)
+                                step_ph = st.empty()                    # ★ 新建
+                                type_text(step_ph, step_text, speed=0.002)   # ★ 只打 step_text
 
-                            # ========== 4. 最终答案：原生逐字追加 ==========
+                            # ========== 4. 最终答案：独立 placeholder，逐字追加 ==========
                             elif event_type == "content":
+                                status_ph.empty()
+                                if content_ph is None:
+                                    content_ph = st.empty()             # 首次创建
+                                answer_text += event_data
                                 full_text += event_data
-                                current_placeholder.markdown(full_text + "▌")
+                                content_ph.markdown(answer_text + "▌")
 
-                            # ========== 5. 结束 ==========
+                            # ========== 5. 结束：去掉光标 ==========
                             elif event_type == "done":
-                                current_placeholder.markdown(full_text)
-
+                                status_ph.empty()
+                                if content_ph is not None:
+                                    content_ph.markdown(answer_text)
             except Exception as e:
                 full_text += f"\n\n❌ 执行异常：{str(e)}"
-                current_placeholder.markdown(full_text)
+                status_ph.error(f"执行异常：{str(e)}")
 
             # 保存到历史消息
             st.session_state.messages.append({
                 "role": "assistant",
-                "content": full_text.strip()
+                "content": full_text.strip(),
             })
