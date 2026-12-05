@@ -59,40 +59,9 @@ _AGENT_TRANSITIONS = {
 # 快照版本号：后续结构变更时升级，或者兼容旧快照
 SNAPSHOT_VERSION = 1
 
-# ==============================================
-# 第二部分：纯函数
-# ==============================================
-def _summarize_result(llm: LLMClient, plan: Plan) -> str:
-    """把多步骤结果汇总成通顺回答，失败则拼接兜底"""
-    done_steps = [
-        f"{s.description}: {s.result}"
-        for s in plan.steps
-        if s.status == StepStatus.DONE
-    ]
-    try:
-        response = llm.chat_completion(
-            model=agent_conf["chat_model"],
-            messages=[
-                {"role": "system", "content": "把步骤结果整合成通顺完整的回答，不要罗列步骤"},
-                {"role": "user", "content": f"需求：{plan.goal}\n" + "\n".join(done_steps)},
-            ],
-            tool_schema=[],
-        )
-        return response.choices[0].message.content
-    except Exception as e:
-        logger.warning(f"汇总失败，降级拼接：{e}")
-        return "\n".join(done_steps)
-
-def _truncate_text(text: str, max_len: int = 200) -> str:
-    """工具函数：步骤结果截断，避免单条事件过大"""
-    if not text:
-        return ""
-    if len(text) <= max_len:
-        return text
-    return text[:max_len] + "..."
 
 # ==============================================
-# 第三部分：Agent 主体
+# 第二部分：Agent 主体
 # ==============================================
 class PlanAgent:
     def __init__(
@@ -628,7 +597,7 @@ class PlanAgent:
                             "data": {
                                 "index": step_index,
                                 "description": step.description,
-                                "summary": _truncate_text(step.result, 150)
+                                "summary": step.result
                             }
                         }
                         pushed_step_ids.add(step.step_id)
@@ -708,3 +677,27 @@ class PlanAgent:
         for i, step in enumerate(plan.steps, 1):
             deps = [plan.get_step(d).description for d in step.depends_on]
             logger.info(f"步骤{i}: {step.description}，依赖：{deps or '无'}")
+
+# ==============================================
+# 第三部分：纯函数
+# ==============================================
+def _summarize_result(llm: LLMClient, plan: Plan) -> str:
+    """把多步骤结果汇总成通顺回答，失败则拼接兜底"""
+    done_steps = [
+        f"{s.description}: {s.result}"
+        for s in plan.steps
+        if s.status == StepStatus.DONE
+    ]
+    try:
+        response = llm.chat_completion(
+            model=agent_conf["chat_model"],
+            messages=[
+                {"role": "system", "content": "把步骤结果整合成通顺完整的回答，不要罗列步骤"},
+                {"role": "user", "content": f"需求：{plan.goal}\n" + "\n".join(done_steps)},
+            ],
+            tool_schema=[],
+        )
+        return response.choices[0].message.content
+    except Exception as e:
+        logger.warning(f"汇总失败，降级拼接：{e}")
+        return "\n".join(done_steps)
