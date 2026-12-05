@@ -5,25 +5,21 @@ Planner：根据用户需求生成结构化计划，不做执行，不做复盘
 
 from plan_and_execute.plan_model import Plan, Step, PlanStatus, PlanContract
 from client.llm_client import LLMClient
-from utils.config_tool import agent_conf
+from utils.config_tool import agent_conf, get_prompt
 from tools.tool_registry import tool_registry
 from utils.logger_tool import logger
 
 
-PLANNER_PROMPT = """
-你是任务规划器。把用户需求拆成1-5个简单有序步骤，只输出合法JSON，不要解释、不要Markdown代码块。
-格式：{"steps": [{"description": "步骤目标", "depends_on": [前置步骤序号，从0开始，无依赖填[]]}]}
-可用工具：
-"""
+PLANNER_PROMPT = get_prompt("planner_prompt")
 
 # 将工具注册表的信息拼接成大模型能看懂的字符串
 def format_tools() -> str:
     return "\n".join(f"- {name}: {info['search_text']}" for name, info in tool_registry.items())
 
 class Planner:
-    def __init__(self, llm_client: LLMClient, max_plan_steps: int = 5):
+    def __init__(self, llm_client: LLMClient, max_plan_steps: int = agent_conf["planner"]["max_plan_steps"]):
         self.client = llm_client
-        self.model = agent_conf["chat_model"]
+        self.model = agent_conf["llm"]["chat_model"]
         self.max_plan_steps = max_plan_steps
 
     def _fall_back(self, query: str) -> Plan:
@@ -58,7 +54,7 @@ class Planner:
                 model=self.model,
                 messages=messages,
                 tool_schema=[],
-                temperature=0.1,
+                temperature=agent_conf["planner"]["temperature"],
                 response_format=response_format  # 新增这一行
             )
             raw_text = response.choices[0].message.content

@@ -57,7 +57,7 @@ _AGENT_TRANSITIONS = {
 }
 
 # 快照版本号：后续结构变更时升级，或者兼容旧快照
-SNAPSHOT_VERSION = 1
+SNAPSHOT_VERSION = agent_conf["agent"]["snapshot_version"]
 
 
 # ==============================================
@@ -205,9 +205,9 @@ class PlanAgent:
         retrieval_text = "\n".join(m.get("content", "") for m in messages if m.get("content"))
         relevant_tools = self.tool_retriever.retriever(retrieval_text)
         tool_schema = build_tool_schema(relevant_tools)
-        for _ in range(agent_conf["max_cycle"]):
+        for _ in range(agent_conf["agent"]["max_cycle"]):
             resp = self.llm_client.chat_completion(
-                model=agent_conf["chat_model"],
+                model=agent_conf["llm"]["chat_model"],
                 messages=messages,
                 tool_schema=tool_schema,
             )
@@ -647,7 +647,7 @@ class PlanAgent:
             full_answer = ""
             try:
                 for delta in self.llm_client.chat_completion_stream(
-                        model=agent_conf["chat_model"],
+                        model=agent_conf["llm"]["chat_model"],
                         messages=summary_msgs
                 ):
                     full_answer += delta
@@ -667,7 +667,7 @@ class PlanAgent:
 
         # 4. 收尾（带保护）
         self._safe_finalize(self._final_answer)
-        logger.info(f"任务总耗时：{time.time() - start_time}秒")
+        logger.info(f"任务总耗时：{(time.time() - start_time):.2f}秒")
         yield {"event": "done", "data": ""}
 
     # ===================== 辅助方法 =====================
@@ -690,7 +690,7 @@ def _summarize_result(llm: LLMClient, plan: Plan) -> str:
     ]
     try:
         response = llm.chat_completion(
-            model=agent_conf["chat_model"],
+            model=agent_conf["llm"]["chat_model"],
             messages=[
                 {"role": "system", "content": "把步骤结果整合成通顺完整的回答，不要罗列步骤"},
                 {"role": "user", "content": f"需求：{plan.goal}\n" + "\n".join(done_steps)},

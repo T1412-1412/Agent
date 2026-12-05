@@ -1,6 +1,7 @@
 from client.base_client import get_base_client
 import time
 from utils.logger_tool import logger
+from utils.config_tool import agent_conf
 
 class LLMClient:
     def __init__(self):
@@ -12,7 +13,7 @@ class LLMClient:
                         messages: list,
                         tool_schema: list,
                         tool_choice="auto",
-                        temperature=0,
+                        temperature: float = agent_conf["llm"]["default_temperature"],
                         stream=False,
                         response_format=None):
         start = time.time()
@@ -38,7 +39,7 @@ class LLMClient:
             self,
             model: str,
             messages: list,
-            temperature: float = 0
+            temperature: float = agent_conf["llm"]["default_temperature"],
     ):
         """
         流式调用：逐块返回文本增量

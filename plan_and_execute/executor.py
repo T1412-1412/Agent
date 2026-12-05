@@ -7,7 +7,7 @@ from client.llm_client import LLMClient
 from tools.tool_retriever import ToolRetriever
 from pydantic_schemas.build_tool_schema import build_tool_schema
 from tools.run_tools_parallel import run_tools_parallel
-from utils.config_tool import agent_conf
+from utils.config_tool import agent_conf, get_prompt
 from utils.logger_tool import logger
 
 
@@ -16,11 +16,11 @@ class Executor:
             self,
             llm_client: LLMClient,
             tool_retriever: ToolRetriever,
-            max_inner_round: int = 3,
-            max_retry: int = 2,
+            max_inner_round: int = agent_conf["executor"]["max_inner_round"],
+            max_retry: int = agent_conf["executor"]["step_max_retry"],
     ):
         self.client = llm_client
-        self.model = agent_conf["chat_model"]
+        self.model = agent_conf["llm"]["chat_model"]
         self.tool_retriever = tool_retriever
         self.max_inner_round = max_inner_round
         self.max_retry = max_retry
@@ -32,7 +32,7 @@ class Executor:
         设计原则：前置约束越明确，模型无效调用越少，单步收敛速度越快
         """
         # ★ 全局 system prompt，统一身份设定
-        msgs = [{"role": "system", "content": agent_conf["system_prompt"]}]
+        msgs = [{"role": "system", "content": get_prompt("system_prompt")}]
 
         # 只传当前步骤真正依赖的，避免无关信息干扰，减少token浪费
         dep_results = []
@@ -48,20 +48,9 @@ class Executor:
                     dep_results)
             })
 
-            # 3. 单步执行核心约束（解决重复调用的关键！）
-            # 明确4件事：目标是什么、完成标准是什么、禁止什么行为、输出格式要求
-        step_constraint = f"""
-        你当前只需要完成下面这一个步骤，不要做额外事情：
-        【步骤目标】{step.description}
-
-        【严格执行规则】
-        1.  结果复用：同一步内已经计算出的数值、前置步骤给出的数值，直接引用即可，禁止重复计算相同的算式。
-        2.  完成标准：当步骤目标要求的所有数值都计算完成、所有结论都得出后，直接输出最终结果，不需要再调用工具验算、交叉验证。
-        3.  禁止冗余：相同参数的工具只需要调用一次，禁止无意义的重复调用、拆分重算、反复验算。
-        4.  输出格式：最终直接输出结构化的步骤结论，分点清晰，不要罗列工具调用过程，不要解释计算思路。
-
-        请开始执行这一步。
-        """
+        # 单步执行核心约束（解决重复调用的关键！）
+        # 明确4件事：目标是什么、完成标准是什么、禁止什么行为、输出格式要求
+        step_constraint = get_prompt("step_constraint")
         # 去除首尾空行，保持提示词整洁
         msgs.append({"role": "user", "content": step_constraint.strip()})
         return msgs

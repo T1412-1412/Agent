@@ -19,6 +19,7 @@ from plan_and_execute.executor import Executor
 from plan_and_execute.reflector import Reflector
 from session.session_manager import SessionManager
 from utils.logger_tool import logger
+from utils.config_tool import agent_conf
 
 
 # 全局单例组件（只初始化一次）
@@ -76,8 +77,8 @@ def _init_global_components() -> None:
         planner=_planner,
         executor=_executor,
         reflector=_reflector,
-        session_timeout=1800,  # 30分钟超时
-        max_sessions=100,
+        session_timeout=agent_conf["session_manager"]["timeout"],
+        max_sessions=agent_conf["session_manager"]["max_sessions"],
     )
     # ★ 不再 new，直接触发单例初始化，保证和工具层用同一个
     _kb_manager = get_global_kb_manager()

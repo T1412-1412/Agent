@@ -4,36 +4,17 @@ Reflector：只负责失败后复盘、修正剩余计划，不执行任务
 """
 from plan_and_execute.plan_model import Step, Plan, StepStatus, ReplanningContract
 from client.llm_client import LLMClient
-from utils.config_tool import agent_conf
+from utils.config_tool import agent_conf, get_prompt
 from utils.logger_tool import logger
 
 
-REFLECTOR_PROMPT = """
-你是复盘重规划专家。基于已完成的结果和失败原因，修正剩余步骤，不要重复已完成内容。
-严格输出JSON，不要任何解释、不要Markdown代码块。
-
-输出格式：
-{{
-  "new_remaining_steps": [
-    {{
-      "description": "修正后的步骤描述",
-      "depends_on_index": [剩余步骤内部的前置序号，从0开始，无依赖填[]]
-    }}
-  ],
-  "reason": "本次重规划的原因说明"
-}}
-
-规则：
-1. 剩余步骤最多5个
-2. depends_on_index只填剩余步骤内部的序号，不要引用已完成的步骤
-3. 无法完成则new_remaining_steps返回空数组
-"""
+REFLECTOR_PROMPT = get_prompt("reflector_prompt")
 
 
 class Reflector:
-    def __init__(self, llm_client: LLMClient, max_replan: int = 2):
+    def __init__(self, llm_client: LLMClient, max_replan: int = agent_conf["reflector"]["max_replan"]):
         self.client = llm_client
-        self.model = agent_conf["chat_model"]
+        self.model = agent_conf["llm"]["chat_model"]
         self.max_replan = max_replan
 
     def replan(self, plan: Plan, failed_step: Step) -> Plan:
@@ -71,7 +52,7 @@ class Reflector:
                 model=self.model,
                 messages=messages,
                 tool_schema=[],
-                temperature=0.1,
+                temperature=agent_conf["reflector"]["temperature"],
                 response_format=response_format
             )
             raw_text = response.choices[0].message.content

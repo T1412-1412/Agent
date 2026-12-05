@@ -17,6 +17,7 @@ from client.embedding_client import EmbeddingClient
 from pydantic_schemas.memory_policy_schema import MemoryLevel, MemoryPolicyConfig
 from utils.logger_tool import logger
 from utils.path_tool import get_abs_path
+from utils.config_tool import agent_conf
 
 class LongTermMemory(BaseMemory, MemoryPolicyMixin):
     """
@@ -29,8 +30,8 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
             embedding_client: EmbeddingClient,
             policy_config: MemoryPolicyConfig = None,
             persist_dir: str = None,
-            top_k: int = 3,
-            similarity_threshold: float = 0.6,
+            top_k: int = agent_conf["long_term"]["top_k"],
+            similarity_threshold: float = agent_conf["long_term"]["similarity_threshold"],
     ):
         """
         初始化长期记忆
@@ -45,7 +46,7 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         # 2. 初始化向量存储层（底层存取完全复用VectorStore）
         if persist_dir is None:
             # 如果调用方没传，就用项目根目录下的绝对路径
-            persist_dir = get_abs_path("chroma_db/long_term")
+            persist_dir = get_abs_path(agent_conf["storage"]["long_term_path"])
         else:
             # 如果调用方传了相对路径，也转成基于项目根目录的绝对路径
             if not os.path.isabs(persist_dir):
@@ -53,7 +54,7 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
 
         self.vector_store = VectorStore(
             persist_dir= persist_dir,
-            collection_name= "long_term_memory_v2_ollama",
+            collection_name= agent_conf["long_term"]["long_term_collection"],
             distance_metric= "cosine",
         )
 
@@ -67,7 +68,7 @@ class LongTermMemory(BaseMemory, MemoryPolicyMixin):
         # 5. 写入缓冲，攒批写入，减少IO，提升性能
         self._pending_buffer: List[Dict] = []
         # 缓冲阈值，攒够多少触发一次批量写入
-        self._flush_threshold = 5
+        self._flush_threshold = agent_conf["long_term"]["flush_threshold"]
 
         # 给长期记忆加锁，防止多并发情况下丢失消失
         self._lock = threading.Lock()

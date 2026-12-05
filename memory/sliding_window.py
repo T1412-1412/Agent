@@ -1,7 +1,7 @@
 from memory.session_storage import SessionStorage
 from typing import List, Dict
 import tiktoken
-from utils.config_tool import agent_conf
+from utils.config_tool import agent_conf, get_prompt
 from utils.count_tokens import count_tokens
 from memory.validate_context_integrity import validate_context_integrity
 from memory.base_memory import BaseMemory
@@ -18,9 +18,9 @@ class SlidingWindowMemory(BaseMemory, MemoryPolicyMixin):
     """
     def __init__(
             self,
-            system_prompt: str=agent_conf["system_prompt"],
-            chat_model: str=agent_conf["chat_model"],
-            max_token: int=agent_conf["max_token"],
+            system_prompt: str=get_prompt("system_prompt"),
+            chat_model: str=agent_conf["llm"]["chat_model"],
+            max_token: int=agent_conf["agent"]["max_context_token"],
             policy_config: MemoryPolicyConfig = None
     ):
         """
@@ -40,7 +40,7 @@ class SlidingWindowMemory(BaseMemory, MemoryPolicyMixin):
             self.encoder = tiktoken.encoding_for_model(model_name=chat_model)
         except KeyError:
             # 非OpenAI模型（qwen3.7-plus）使用与模型对应的分词器编码（o200k_base）
-            self.encoder = tiktoken.get_encoding(agent_conf["tiktoken_encoder"])
+            self.encoder = tiktoken.get_encoding(agent_conf["llm"]["tiktoken_encoder"])
 
         # 历史消息存储：只存user、assistant、tool的消息，不包含system
         self._history: List[Dict] = []
@@ -88,7 +88,7 @@ class SlidingWindowMemory(BaseMemory, MemoryPolicyMixin):
 
         # 2. 计算历史消息的token
         # 预留10%给模型输出，避免输出时超限，工业级做法
-        available_tokens = int(self.max_token * 0.9) - system_tokens
+        available_tokens = int(self.max_token * agent_conf["agent"]["output_reserve_ratio"]) - system_tokens
         if available_tokens <=0:
             raise ValueError("系统提示词过长，已超出Token预算，请精简system_prompt")
 

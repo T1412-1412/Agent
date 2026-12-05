@@ -2,29 +2,31 @@ from __future__ import annotations
 import hashlib
 import time
 from typing import List, Optional
-
 from openai import OpenAI
-
 from utils.config_tool import agent_conf
 from utils.logger_tool import logger
 
 
 class EmbeddingClient:
-    """向量化客户端（本地 Ollama 版本）"""
+    """向量化客户端（兼容 云端/ Ollama 版本）"""
 
-    def __init__(self, enable_cache: bool = True):
-        # ★ 关键改动 1：独立构造一个指向 Ollama 的客户端
-        # 不要用 get_base_client()，那是给云端 LLM 服务商用的
-        self.client = OpenAI(
-            api_key="ollama",                       # Ollama 不校验，占位非空即可
-            base_url=agent_conf["ollama_emb_url"],  # http://localhost:11434/v1
-        )
-        # ★ 关键改动 2：模型名走 ollama_emb_model
-        self.model = agent_conf["ollama_emb_model"]
-        # ★ 关键改动 3：维度从配置读，别硬编码 1536
-        self.dim = int(agent_conf.get("embedding_dim", 1024))
+    def __init__(self, enable_cache: bool | None = None):
+        conf = agent_conf["embedding"]
+        if conf["mode"] == "ollama":
+            self.client = OpenAI(
+                api_key="ollama",                       # Ollama 不校验，占位非空即可
+                base_url=agent_conf["ollama_url"],  # http://localhost:11434/v1
+            )
+            self.model = conf["ollama_model"]
+            self.dim = int(conf["ollama_dim"])
 
-        self.enable_cache = enable_cache
+        else:
+            from client.base_client import get_base_client
+            self.client = get_base_client()
+            self.model = conf["cloud_model"]
+            self.dim = int(conf["cloud_dim"])
+
+        self.enable_cache = conf["enable_cache"] if enable_cache is None else enable_cache
         self._cache: dict[str, List[float]] = {}
 
     def _text_hash(self, text: str) -> str:

@@ -9,6 +9,7 @@ from typing import List, Dict, Optional
 from utils.logger_tool import logger
 from utils.count_tokens import count_tokens
 from pydantic_schemas.memory_schemas import SummaryResult, MemoryConfig
+from utils.config_tool import get_prompt
 
 
 class Summarizer:
@@ -23,23 +24,7 @@ class Summarizer:
         self.llm_client = llm_client    # 复用现有的LLM客户端，和Agent用同一个
 
     # 核心摘要Prompt：工业级经过优化，明确要求保留关键信息、丢弃细节
-    _SUMMARY_PROMPT = """
-    你是一个对话历史摘要专家，需要把给定的对话历史压缩成简洁的摘要，严格遵守以下规则：
-1. 必须保留的核心信息：用户的核心需求、所有约束条件、已完成的步骤、关键工具调用结果、未解决的问题
-2. 必须丢弃的信息：重复内容、无关闲聊、工具调用的冗余细节、模型的思考过程
-3. 摘要要连贯，能让没看过原始对话的人快速理解前因后果
-4. 不要输出任何解释，直接输出摘要内容
-5. 摘要长度不要超过{max_summary_tokens}字
-
-如果提供了「已有摘要」，请在已有摘要的基础上，结合「新增对话」更新摘要，不要重复已有内容。
-已有摘要：
-{existing_summary}
-
-新增对话：
-{new_messages}
-
-更新后的摘要：
-""".strip()
+    _SUMMARY_PROMPT = get_prompt("summary_prompt").strip()
 
     def _build_messages_for_summary(self, existing_summary: str, new_messages: List[Dict]) -> List[Dict]:
         """构建送给摘要模型的消息列表"""

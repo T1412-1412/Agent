@@ -6,13 +6,14 @@ API 数据模型：定义所有接口的请求和响应格式
 
 from typing import List, Optional, Any
 from pydantic import BaseModel, Field
+from utils.config_tool import agent_conf
 
 
 # 基础统一响应模型
 class ApiResponse(BaseModel):
     """统一响应格式：所有接口都返回这个结构，前端统一处理"""
-    code: int = Field(default=0, description="状态码，0表示成功，非0表示错误")
-    message: str = Field(default="success", description="提示信息")
+    code: int = Field(default=agent_conf["fastapi_conf"]["code"], description="状态码，0表示成功，非0表示错误")
+    message: str = Field(default=agent_conf["fastapi_conf"]["message"], description="提示信息")
     data: Optional[Any] = Field(default=None, description="业务数据")
 
 # 会话相关模型
@@ -23,8 +24,8 @@ class SessionCreateResponse(BaseModel):
 class ChatRequest(BaseModel):
     """发送消息的请求体"""
     query: str = Field(
-        min_length=1,
-        max_length=2000,
+        min_length=agent_conf["fastapi_conf"]["min_query_length"],
+        max_length=agent_conf["fastapi_conf"]["max_query_length"],
         description="用户提问内容，长度限制防止超长文本"
     )
     resume: bool = Field(
@@ -63,8 +64,17 @@ class KnowledgeBaseListResponse(BaseModel):
 
 class SearchKbRequest(BaseModel):
     """知识库检索请求体"""
-    query: str = Field(min_length=1, max_length=500, description="检索查询词")
-    top_k: int = Field(default=3, ge=1, le=20, description="返回结果数量")
+    query: str = Field(
+        min_length=agent_conf["fastapi_conf"]["min_search_length"],
+        max_length=agent_conf["fastapi_conf"]["max_search_length"],
+        description="检索查询词"
+    )
+    top_k: int = Field(
+        default=agent_conf["fastapi_conf"]["default_search_top_k"],
+        ge=agent_conf["fastapi_conf"]["min_search_top_k"],
+        le=agent_conf["fastapi_conf"]["max_search_top_k"],
+        description="返回结果数量"
+    )
 
 
 class SearchResultItem(BaseModel):

@@ -9,6 +9,7 @@ from api.session_manager_routes import router as session_router
 from contextlib import asynccontextmanager
 from api.depends import _init_global_components
 from utils.logger_tool import logger
+from utils.config_tool import agent_conf
 
 
 # ============ 生命周期函数：管理启动/关闭逻辑 =================
@@ -45,10 +46,10 @@ app = FastAPI(
 # 允许前端跨域调用，开发阶段全开，生产环境要收紧
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],       # 允许所有来源
+    allow_origins=agent_conf["fastapi_cors"]["allow_origins"],       # 允许所有来源
     allow_credentials=True,
-    allow_methods=["*"],       # 允许所有HTTP方法
-    allow_headers=["*"],       # 允许所有请求头
+    allow_methods=agent_conf["fastapi_cors"]["allow_methods"],       # 允许所有HTTP方法
+    allow_headers=agent_conf["fastapi_cors"]["allow_headers"],       # 允许所有请求头
 )
 
 # ===================== 注册路由 =====================
@@ -68,8 +69,8 @@ if __name__ == "__main__":
     import uvicorn
     uvicorn.run(
         "main:app",
-        host="0.0.0.0",
-        port=8000,
+        host=agent_conf["fastapi_server"]["host"],
+        port=agent_conf["fastapi_server"]["port"],
         reload=True,  # 开发模式自动重启
-        log_level="info"
+        log_level=agent_conf["fastapi_server"]["log_level"]
     )

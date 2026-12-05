@@ -9,7 +9,7 @@ from typing import List, Dict, Optional
 from memory.base_memory import BaseMemory
 from memory.summary_generator import Summarizer
 from pydantic_schemas.memory_schemas import MemoryConfig, SummaryResult
-from utils.config_tool import agent_conf
+from utils.config_tool import agent_conf, get_prompt
 from utils.count_tokens import count_tokens
 from utils.logger_tool import logger
 from memory.memory_policy import MemoryPolicyMixin
@@ -147,7 +147,7 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
         if self._history and self._history[0]["role"] == "system":
             context.append(self._history[0])
         else:
-            context.append({"role": "system", "content": agent_conf["system_prompt"]})
+            context.append({"role": "system", "content": get_prompt("system_prompt")})
 
         # 2. 添加历史摘要（如果有的话就加入，没有就忽略）
         if self._current_summary:
@@ -166,7 +166,7 @@ class SummaryMemory(BaseMemory, MemoryPolicyMixin): # 多继承，混入类
 
         # 摘要消息 + system 先算预算
         base_tokens = count_tokens(context)
-        available = int(agent_conf["max_token"] * 0.9) - base_tokens
+        available = int(agent_conf["agent"]["max_context_token"] * agent_conf["agent"]["output_reserve_ratio"]) - base_tokens
 
         recent = []
         recent_tokens = 0
