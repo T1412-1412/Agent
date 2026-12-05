@@ -1,33 +1,219 @@
-# 大模型基础url和模型名称
-base_url: https://ws-75ntouay5nt8xgfs.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
-chat_model: qwen3.8-max-0902
-#base_url: https://open.bigmodel.cn/api/paas/v4
-#chat_model: GLM-4.7-Flash
-# 对应模型的tiktoken编码
-#qwen3.7-plus的tiktoken编码
-tiktoken_encoder: o200k_base
-#tiktoken_encoder: glm4
+# ==================================================
+# Agent 主配置文件
+# 运行参数、模型连接、服务接口、路径、核心阈值、记忆分级、工具规则、安全校验、分片策略
+# ==================================================
 
-# 向量模型名称
-embedding_model: text-embedding-v4
+# ========== 对话大模型 ==========
+llm:
+  base_url: "https://ws-75ntouay5nt8xgfs.cn-beijing.maas.aliyuncs.com/compatible-mode/v1"
+  chat_model: "deepseek-v4.1-flash"
+  tiktoken_encoder: "o200k_base"
+  # API 密钥对应的环境变量名，不存明文
+  api_key_env: "API_KEY_qwen"
+  # 默认生成温度，任务型建议 0
+  default_temperature: 0
 
-# 向量维度（Qwen3-Embedding-0.6B 输出 1024 维）
-embedding_dim: 1024
+# ========== 向量 Embedding ==========
+embedding:
+  # 运行模式：cloud / ollama
+  mode: "ollama"
+  # 云端模型
+  cloud_model: "text-embedding-v4"
+  # 本地 Ollama
+  ollama_url: "http://localhost:11434/v1"
+  ollama_model: "qwen3-embedding:0.6b"
+  # 向量维度
+  ollama_dim: 1024
+  cloud_dim: 1536
+  # 是否开启向量缓存
+  enable_cache: true
 
-# ollama本地embedding
-ollama_emb_url: http://localhost:11434/v1
-ollama_emb_model: qwen3-embedding:0.6b
+# ========== Agent 核心全局参数 ==========
+agent:
+  # 最大 ReAct 循环轮次
+  max_cycle: 8
+  # 上下文最大 Token 预算
+  max_context_token: 200000
+  # 模型输出预留比例（0.9 = 预留10%给输出）
+  output_reserve_ratio: 0.9
+  # 工具并行线程数
+  max_workers: 5
+  # 工具召回 TopK
+  tool_top_k: 3
+  # 工具最大重试次数
+  tool_max_retry: 3
+  # 是否开启断点快照
+  enable_checkpoint: true
+  # 快照版本号，结构变更时升级
+  snapshot_version: 1
 
-# 召回工具TOP_K数量
-top_k: 3
-# 工具执行出错最大重试次数
-max_retry: 3
-# 线程池最大并行工作数量
-max_workers: 5
-system_prompt: "你是一个智能助手，可以调用工具获取信息来准确回答用户的问题。请先思考是否需要调用工具，信息足够时直接回答用户。"
-# agent最大循环次数
-max_cycle: 8
-# 滑动窗口上下文最大窗口大小
-max_token: 15000
-# 向量库文件夹
-chroma_db: chroma_db
+# ========== 规划器 ==========
+planner:
+  # 最大计划步数
+  max_plan_steps: 5
+  # 生成温度
+  temperature: 0.1
+
+# ========== 执行器 ==========
+executor:
+  # 单步内 ReAct 最大循环轮次
+  max_inner_round: 3
+  # 单步骤最大重试次数
+  step_max_retry: 2
+
+# ========== 反思重规划 ==========
+reflector:
+  # 最大重规划次数
+  max_replan: 2
+  # 生成温度
+  temperature: 0.1
+
+# ========== 存储路径 ==========
+storage:
+  # ChromaDB 根目录
+  chroma_db_root: "chroma_db"
+  # 长期记忆存储路径
+  long_term_path: "chroma_db/long_term_memory"
+  # 历史记录根目录
+  history_root: "history_messages"
+  # 会话目录前缀
+  session_dir_prefix: "history_messages/sessions"
+  # 会话注册表路径
+  registry_file: "history_messages/sessions/_registry.json"
+  # 评测报告输出路径
+  eval_report_path: "eval/report.md"
+  # 工作区输出目录
+  workspace_output_dir: "agent_workspace/output"
+
+# ========== 记忆读写策略 ==========
+memory_policy:
+  # 是否开启消息去重
+  enable_dedup: true
+  # 是否持久化临时级消息
+  persist_temp_level: false
+  # 最近原文保留轮数（优先级排序保护区）
+  keep_rounds: 6
+
+  # 分级 Token 配额（按级别分配上下文额度）：已淘汰该策略
+  level_token_quota:
+    system: 20000
+    core_fact: 20000
+    process: 100000
+    temp: 10000
+
+
+# ========== 摘要记忆策略 ==========
+summary_memory:
+  # 保留最近多少轮原文
+  keep_recent_rounds: 6
+  # 未摘要 Token 超过阈值触发摘要
+  summary_token_threshold: 100000
+  # 单条摘要最大 Token
+  max_summary_tokens: 1000
+  # 是否开启增量摘要
+  enable_incremental_summary: true
+  # 多少轮触发一次摘要（轮次阈值）
+  summary_round_interval: 6
+
+# ========== 长期记忆策略 ==========
+long_term:
+  # 长期记忆集合名
+  long_term_collection: "long_term"
+  # 召回返回条数
+  top_k: 3
+  # 相似度召回阈值（0~1，越高越严格）
+  similarity_threshold: 0.6
+  # 批量写入缓冲阈值（攒够多少条刷一次盘）
+  flush_threshold: 5
+
+# ========== 工具执行策略 ==========
+tool_policy:
+  # 不可重试异常（字符串名，加载时映射为真实异常类）
+  non_retryable_exceptions:
+    - "ValueError"
+    - "TypeError"
+    - "KeyError"
+    - "FileNotFoundError"
+    - "PermissionError"
+    - "IsADirectoryError"
+    - "NotADirectoryError"
+    - "UnicodeDecodeError"
+  # 重试退避基数秒（指数退避：base * 次数）
+  retry_backoff_base: 0.5
+
+# ========== 安全与校验规则 ==========
+security:
+  # 知识库名称校验正则
+  kb_name_pattern: "^[a-z][a-z0-9_]{2,62}$"
+  # 允许上传的文件后缀
+  allowed_file_extensions:
+    - ".txt"
+    - ".md"
+    - ".markdown"
+    - ".pdf"
+
+# ========== 文本分片策略 ==========
+text_splitter:
+  # 单分片最大字符数
+  chunk_size: 500
+  # 相邻分片重叠字符数
+  chunk_overlap: 100
+  # 分片分隔符优先级（从高到低）
+  separators:
+    - "\n\n"
+    - "\n"
+    - "。"
+    - "！"
+    - "？"
+    - ". "
+    - "! "
+    - "? "
+    - " "
+    - ""
+
+# ========== 会话管理器 ==========
+session_manager:
+  # 会话过期时间，以后默认None永久存在，int过期删除
+  timeout: 36000
+  # 最大同时存在的会话数量
+  max_sessions: 100
+
+# ========== FastAPI 接口限制 ==========
+fastapi_conf:
+  # 响应码，状态码，默认0表示成功，非0表示错误
+  code: 0
+  # 响应提示信息，默认成功
+  message: "success"
+  # 聊天输入最小长度
+  min_query_length: 1
+  # 聊天输入最大长度
+  max_query_length: 2000
+  # 检索输入最小长度
+  min_search_length: 1
+  # 检索输入最大长度
+  max_search_length: 500
+  # 检索默认返回条数
+  default_search_top_k: 3
+  # 检索最大返回条数
+  min_search_top_k: 1
+  # 检索最大返回条数
+  max_search_top_k: 20
+
+# ========== FastAPI服务与接口 ==========
+fastapi_server:
+  host: "0.0.0.0"
+  port: 8000
+  log_level: "info"
+  api_base: "http://127.0.0.1:8000/api/v1"
+# 跨域配置，生产环境收紧
+fastapi_cors:
+  allow_origins: ["*"]
+  allow_methods: ["*"]
+  allow_headers: ["*"]
+
+# ========== 前端页面 ==========
+app_frontend:
+  # 流式输出速度，每个字的间隔秒数，越小越快
+  speed: 0.003
+  # 响应超时时间
+  timeout: 5
