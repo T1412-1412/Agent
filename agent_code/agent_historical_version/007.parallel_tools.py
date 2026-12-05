@@ -209,7 +209,7 @@ class Agent:
 
     # 加载历史对话记录
     def _load_history(self):
-        file_path = get_abs_path("../history_messages/history_messages.json")
+        file_path = get_abs_path("../../history_messages/history_messages.json")
         if os.path.exists(file_path):
             try:
                 with open(file_path, "r", encoding="utf-8") as f:
@@ -224,7 +224,7 @@ class Agent:
     # 保存会话记录
     def _save_history(self, messages: list[dict]):
         """保存会话历史"""
-        file_path = get_abs_path("../history_messages/history_messages.json")
+        file_path = get_abs_path("../../history_messages/history_messages.json")
         try:
             with open(file_path, "w", encoding="utf-8") as f:
                 json.dump(messages, f, ensure_ascii=False)

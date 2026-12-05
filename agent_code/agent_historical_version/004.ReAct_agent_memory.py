@@ -109,9 +109,9 @@ class Agent:
         self.max_step = max_step
     def _load_history(self):
         """加载会话历史"""
-        if os.path.exists("../history_messages/history_messages.json"):
+        if os.path.exists("../../history_messages/history_messages.json"):
             try:
-                with open("../history_messages/history_messages.json", "r", encoding="utf-8") as f:
+                with open("../../history_messages/history_messages.json", "r", encoding="utf-8") as f:
                     messages = json.load(f)
                 # 确保第一条是系统提示词
                 if messages and messages[0]["role"] == "system":
@@ -123,7 +123,7 @@ class Agent:
 
     def _save_history(self, messages: list[dict]):
         """保存会话历史"""
-        with open("../history_messages/history_messages.json", "w", encoding="utf-8") as f:
+        with open("../../history_messages/history_messages.json", "w", encoding="utf-8") as f:
             json.dump(messages, f, ensure_ascii=False, indent=4)
 
     def run(self, query: str):
