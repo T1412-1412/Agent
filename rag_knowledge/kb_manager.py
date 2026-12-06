@@ -144,7 +144,8 @@ class KnowledgeBaseManager:
         :param top_k: 返回最相关的前K条
         :return: 相关片段列表，包含内容、来源、相似度
         """
-        store = self._get_store(kb_name)
+        # ★ 关键：检索时传 False，不存在直接返回 None，不创建目录/collection
+        store = self._get_store(kb_name, create_if_not_exists=False)
         # ★ 用 is None 显式判断，虽然 VectorStore 没有 __bool__，
         #   但显式写法更防御，未来加 __len__ 也不会改变语义
         if store is None:
