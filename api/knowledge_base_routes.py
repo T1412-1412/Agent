@@ -34,11 +34,13 @@ def list_knowledge_bases(
         kb_names = kb_manager.list_kbs()
         items = []
         for name in kb_names:
-            store = kb_manager._get_store(name)
-            items.append(KnowledgeBaseInfo(
-                name=name,
-                doc_count=store.count()
-            ))
+            # 列知识库是纯读操作，绝不创建任何东西create_if_not_exists=False
+            store = kb_manager._get_store(name, create_if_not_exists=False)
+            if store is None:
+                # 目录存在但 collection 打不开，计 0 条
+                items.append(KnowledgeBaseInfo(name=name, doc_count=0))
+            else:
+                items.append(KnowledgeBaseInfo(name=name, doc_count=store.count()))
 
         return ApiResponse(
             code=0,
