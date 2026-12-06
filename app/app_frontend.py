@@ -6,9 +6,8 @@ import streamlit as st
 import requests
 import json
 import time
-from utils.config_tool import agent_conf
 
-API_BASE = agent_conf["fastapi_server"]["api_base"]
+API_BASE = "http://127.0.0.1:8000/api/v1"
 
 st.set_page_config(
     page_title="智能任务 Agent 演示",
@@ -25,7 +24,7 @@ if "session_list" not in st.session_state:
     st.session_state.session_list = []
 
 # ===================== 工具函数 =====================
-def type_text(placeholder, text: str, speed: float = agent_conf["app_frontend"]["speed"]):
+def type_text(placeholder, text: str, speed: float = 0.003):
     """
     模拟打字机逐字输出效果
     placeholder: streamlit 占位组件
@@ -42,7 +41,7 @@ def type_text(placeholder, text: str, speed: float = agent_conf["app_frontend"][
 
 def refresh_session_list():
     try:
-        resp = requests.get(f"{API_BASE}/sessions", timeout=agent_conf["app_frontend"]["timeout"])
+        resp = requests.get(f"{API_BASE}/sessions", timeout=5)
         if resp.status_code == 200:
             st.session_state.session_list = resp.json()["data"]["items"]
     except:
@@ -50,7 +49,7 @@ def refresh_session_list():
 
 def load_session_history(sid):
     try:
-        resp = requests.get(f"{API_BASE}/sessions/{sid}/history", timeout=agent_conf["app_frontend"]["timeout"])
+        resp = requests.get(f"{API_BASE}/sessions/{sid}/history", timeout=5)
         if resp.status_code == 200:
             msgs = resp.json()["data"]["messages"]
             st.session_state.messages = [
@@ -64,7 +63,7 @@ def load_session_history(sid):
 
 def create_new_session():
     try:
-        resp = requests.post(f"{API_BASE}/sessions", timeout=agent_conf["app_frontend"]["timeout"])
+        resp = requests.post(f"{API_BASE}/sessions", timeout=5)
         if resp.status_code == 200:
             new_id = resp.json()["data"]["session_id"]
             st.session_state.session_id = new_id
@@ -104,7 +103,7 @@ with st.sidebar:
     st.divider()
     with st.expander("📚 知识库管理", expanded=False):
         try:
-            kb_resp = requests.get(f"{API_BASE}/knowledge-bases", timeout=agent_conf["app_frontend"]["timeout"])
+            kb_resp = requests.get(f"{API_BASE}/knowledge-bases", timeout=5)
             kb_list = [item["name"] for item in kb_resp.json()["data"]["items"]] if kb_resp.status_code == 200 else []
         except:
             kb_list = []
@@ -191,7 +190,7 @@ if prompt := st.chat_input("输入任务指令，例如：根据 product_quote �
                                 plan_text += "\n---\n"
                                 full_text += plan_text
                                 plan_ph = st.empty()                    # ★ 新建
-                                type_text(plan_ph, plan_text, speed=agent_conf["app_frontend"]["speed"])   # ★ 只打 plan_text
+                                type_text(plan_ph, plan_text, speed=0.02)   # ★ 只打 plan_text
 
                             # ========== 3. 单步完成：新建 placeholder，只打步骤 ==========
                             elif event_type == "step":
@@ -199,7 +198,7 @@ if prompt := st.chat_input("输入任务指令，例如：根据 product_quote �
                                 step_text = f"\n✅ 步骤{event_data['index']}完成：{event_data['summary']}\n"
                                 full_text += step_text
                                 step_ph = st.empty()                    # ★ 新建
-                                type_text(step_ph, step_text, speed=agent_conf["app_frontend"]["speed"])   # ★ 只打 step_text
+                                type_text(step_ph, step_text, speed=0.02)   # ★ 只打 step_text
 
                             # ========== 4. 最终答案：独立 placeholder，逐字追加 ==========
                             elif event_type == "content":
