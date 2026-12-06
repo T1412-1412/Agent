@@ -1,15 +1,14 @@
 """
-向量存储层 —— 长期记忆的「仓库」，负责存向量、搜向量、删向量。
-为什么选 ChromaDB？
---------------------
-你现在是学习阶段，目标是搞懂原理，不是上线生产。
+向量存储层 —— 通用向量存储，长期记忆和知识库，负责存向量、搜向量、删向量。
 ChromaDB 的优势：
-1. 零部署：pip install chromadb 就能用，不用起 Docker、不用配账号
+1. 零部署：pip install chromadb 就能用
 2. 本地持久化：数据存在本地文件夹，重启不丢
-3. API 简洁：add / query / delete 三个方法就够了
-4. 自动做相似度计算：你不用手写余弦相似度，它内部算好
-等你理解了原理，以后生产环境想换 Qdrant / Milvus / PGVector，
+3. API 简洁：add / query / delete
+4. 自动做相似度计算
+以后生产环境想换 Qdrant / Milvus / PGVector，
 接口设计是一样的（add / search / delete），换底层库不影响上层逻辑。
+使用方（长期记忆 / 知识库 / ...）各自传自己的 persist_dir 和 collection_name，
+VectorStore 不关心数据用途，只负责存取。
 """
 
 from __future__ import annotations
@@ -19,7 +18,6 @@ import chromadb
 from chromadb.config import Settings
 from utils.logger_tool import logger
 from utils.path_tool import get_abs_path
-from utils.config_tool import agent_conf
 
 
 class VectorStore:
@@ -36,7 +34,7 @@ class VectorStore:
     def __init__(
         self,
         persist_dir: str,
-        collection_name: str = "long_term_memory",
+        collection_name: str,
         distance_metric: str = "cosine",
     ):
         """
@@ -50,13 +48,16 @@ class VectorStore:
                             l2：欧氏距离
                             ip：内积
         """
-        if persist_dir is None:
-            # 如果调用方没传，就用项目根目录下的绝对路径
-            persist_dir = get_abs_path(agent_conf["chroma_db"])
-        else:
-            # 如果调用方传了相对路径，也转成基于项目根目录的绝对路径
-            if not os.path.isabs(persist_dir):
-                persist_dir = get_abs_path(persist_dir)
+        # ★ 必填参数校验：挡掉 None / 空字符串，避免 ChromaDB 内部报错
+        if not persist_dir:
+            raise ValueError("persist_dir 不能为空")
+        if not collection_name or not isinstance(collection_name, str):
+            raise ValueError("collection_name 必须是非空字符串")
+
+        # 调用方传相对路径，也转成基于项目根目录的绝对路径
+        if not os.path.isabs(persist_dir):
+            persist_dir = get_abs_path(persist_dir)
+
         self.persist_dir = persist_dir
         self.collection_name = collection_name
         self.distance_metric = distance_metric

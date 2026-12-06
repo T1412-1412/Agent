@@ -1,4 +1,3 @@
-import json
 from pydantic import ValidationError
 from tools.tool_registry import tool_registry
 from utils.logger_tool import logger

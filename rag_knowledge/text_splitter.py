@@ -5,6 +5,7 @@
 """
 from typing import List
 from utils.logger_tool import logger
+from utils.config_tool import agent_conf
 
 
 class RecursiveCharacterTextSplitter:
@@ -15,8 +16,8 @@ class RecursiveCharacterTextSplitter:
 
     def __init__(
             self,
-            chunk_size: int = 100,
-            chunk_overlap: int = 20,
+            chunk_size: int = agent_conf["knowledge_manager"]["chunk_size"],
+            chunk_overlap: int = agent_conf["knowledge_manager"]["chunk_overlap"],
             separators: List[str] = None,
     ):
         """
@@ -30,7 +31,7 @@ class RecursiveCharacterTextSplitter:
 
         # 默认分隔符：从段落 → 行 → 句子 → 单词 → 字符，逐级降级
         if separators is None:
-            self.separators = ["\n\n", "\n", "。", "！", "？", ". ", "! ", "? ", " ", ""]
+            self.separators = agent_conf["knowledge_manager"]["separators"]
         else:
             self.separators = separators
 

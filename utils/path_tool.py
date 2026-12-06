@@ -1,5 +1,4 @@
 import os
-from shlex import join
 
 # 获取项目根目录
 def get_project_root() -> str:

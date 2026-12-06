@@ -21,8 +21,5 @@ def build_tool_schema(tool_name: list) -> list:
                 }
             }
         )
-        # print("="*30)
-        # print(type(tool_schema))
-        # print("=" * 30)
     logger.info(f"生成的工具Schema：{tool_schema}")
     return tool_schema

@@ -6,6 +6,7 @@
 from enum import IntEnum
 from pydantic import BaseModel, Field
 from typing import Dict, Optional, Any, List
+from utils.config_tool import agent_conf
 
 
 class MemoryLevel(IntEnum):
@@ -63,10 +64,10 @@ class MemoryPolicyConfig(BaseModel):
     # 各级别消息的上下文token配额（总配额按比例分配）
     level_token_quota: Dict[MemoryLevel, int] = Field(
         default={
-            MemoryLevel.SYSTEM: 3000,
-            MemoryLevel.CORE_FACT: 3000,
-            MemoryLevel.PROCESS: 3000,
-            MemoryLevel.TEMP: 0  # 临时级不占长期上下文配额
+            MemoryLevel.SYSTEM: agent_conf["memory_policy"]["level_token_quota"]["system"],
+            MemoryLevel.CORE_FACT: agent_conf["memory_policy"]["level_token_quota"]["core_fact"],
+            MemoryLevel.PROCESS: agent_conf["memory_policy"]["level_token_quota"]["process"],
+            MemoryLevel.TEMP: agent_conf["memory_policy"]["level_token_quota"]["temp"]
         },
         description="各级别消息在上下文中的最大token配额"
     )

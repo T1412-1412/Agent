@@ -68,7 +68,7 @@ class ToolRetriever:
             return 0.0
         return dot_product / (norm1 * norm2)
 
-    def retriever(self, query: str, top_k: int = agent_conf["top_k"]) -> list:
+    def retriever(self, query: str, top_k: int = agent_conf["agent"]["tool_top_k"]) -> list:
         """
         根据用户问题，检索最相关的TopK个工具
         :param query: 用户的问题文本

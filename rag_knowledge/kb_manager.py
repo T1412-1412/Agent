@@ -13,6 +13,7 @@ from utils.logger_tool import logger
 from utils.path_tool import get_abs_path
 import re
 from typing import Optional
+from utils.config_tool import agent_conf
 
 # 知识库名称规则：小写字母开头，3-63 位，允许小写字母/数字/下划线
 # 强制比 ChromaDB 的约束更严，保证"用户能建的名字，一定能被 ChromaDB 接受"
@@ -32,9 +33,9 @@ class KnowledgeBaseManager:
     def __init__(
             self,
             embedding_client: EmbeddingClient,
-            base_persist_dir: str = "chroma_db/knowledge_bases",
-            chunk_size: int = 500,
-            chunk_overlap: int = 100,
+            base_persist_dir: str = agent_conf["storage"]["knowledge_path"],
+            chunk_size: int = agent_conf["knowledge_manager"]["chunk_size"],
+            chunk_overlap: int = agent_conf["knowledge_manager"]["chunk_overlap"],
     ):
         """
         初始化知识库管理器
@@ -136,7 +137,7 @@ class KnowledgeBaseManager:
         logger.info(f"知识库[{kb_name}] 添加文档成功：{os.path.basename(file_path)}，共{len(chunks)}个分片")
         return len(chunks)
 
-    def search(self, kb_name: str, query: str, top_k: int = 3) -> List[Dict]:
+    def search(self, kb_name: str, query: str, top_k: int = agent_conf["knowledge_manager"]["top_k"]) -> List[Dict]:
         """
         在指定知识库中检索相关内容
         :param kb_name: 知识库名称

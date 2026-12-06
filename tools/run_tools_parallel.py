@@ -36,7 +36,7 @@ def run_tools_parallel(tools_call: list) -> dict:
 
     # ========== 第二步：把所有合法任务提交给线程池并行执行 ==========
     # 创建线程池，最多同时跑5个任务
-    with ThreadPoolExecutor(max_workers=agent_conf["max_workers"]) as executor:
+    with ThreadPoolExecutor(max_workers=agent_conf["agent"]["max_workers"]) as executor:
         # 提货字典，把tool_id和future对应起来
         future_to_id = {}
 

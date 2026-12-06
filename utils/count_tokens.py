@@ -14,10 +14,10 @@ def count_tokens(messages: List[Dict]):
     """
     # 初始化分词器：使用官方tiktoken，保证和模型侧计数一致
     try:
-        encoder = tiktoken.encoding_for_model(model_name=agent_conf["chat_model"])
+        encoder = tiktoken.encoding_for_model(model_name=agent_conf["llm"]["chat_model"])
     except KeyError:
         # 非OpenAI模型（qwen3.7-plus）使用与模型对应的分词器编码（o200k_base）
-        encoder = tiktoken.get_encoding(agent_conf["tiktoken_encoder"])
+        encoder = tiktoken.get_encoding(agent_conf["llm"]["tiktoken_encoder"])
 
     total_tokens = 0
     for msg in messages:

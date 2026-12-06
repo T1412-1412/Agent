@@ -74,10 +74,12 @@ storage:
   chroma_db_root: "chroma_db"
   # 长期记忆存储路径
   long_term_path: "chroma_db/long_term_memory"
+  # 知识库存储路径
+  knowledge_path: "chroma_db/knowledge_bases"
   # 历史记录根目录
   history_root: "history_messages"
-  # 会话目录前缀
-  session_dir_prefix: "history_messages/sessions"
+  # 会话目录
+  session_dir: "history_messages/sessions"
   # 会话注册表路径
   registry_file: "history_messages/sessions/_registry.json"
   # 评测报告输出路径
@@ -109,7 +111,7 @@ summary_memory:
   # 未摘要 Token 超过阈值触发摘要
   summary_token_threshold: 100000
   # 单条摘要最大 Token
-  max_summary_tokens: 1000
+  max_summary_tokens: 1500
   # 是否开启增量摘要
   enable_incremental_summary: true
   # 多少轮触发一次摘要（轮次阈值）
@@ -152,12 +154,14 @@ security:
     - ".markdown"
     - ".pdf"
 
-# ========== 文本分片策略 ==========
-text_splitter:
+# ========== 知识库相关策略 ==========
+knowledge_manager:
   # 单分片最大字符数
   chunk_size: 500
   # 相邻分片重叠字符数
   chunk_overlap: 100
+  # 知识库召回
+  top_k: 3
   # 分片分隔符优先级（从高到低）
   separators:
     - "\n\n"
