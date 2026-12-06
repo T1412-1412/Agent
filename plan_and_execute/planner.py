@@ -10,7 +10,6 @@ from tools.tool_registry import tool_registry
 from utils.logger_tool import logger
 
 
-PLANNER_PROMPT = get_prompt("planner_prompt")
 
 # 将工具注册表的信息拼接成大模型能看懂的字符串
 def format_tools() -> str:
@@ -18,6 +17,7 @@ def format_tools() -> str:
 
 class Planner:
     def __init__(self, llm_client: LLMClient, max_plan_steps: int = agent_conf["planner"]["max_plan_steps"]):
+        self._prompt = get_prompt("planner_prompt")
         self.client = llm_client
         self.model = agent_conf["llm"]["chat_model"]
         self.max_plan_steps = max_plan_steps
@@ -35,7 +35,7 @@ class Planner:
         try:
             # 构建 Prompt（和原来完全一致）
             messages = [
-                {"role": "system", "content": PLANNER_PROMPT + format_tools()},
+                {"role": "system", "content": self._prompt + format_tools()},
                 {"role": "user", "content": query}
             ]
 

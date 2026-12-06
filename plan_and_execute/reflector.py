@@ -8,11 +8,11 @@ from utils.config_tool import agent_conf, get_prompt
 from utils.logger_tool import logger
 
 
-REFLECTOR_PROMPT = get_prompt("reflector_prompt")
 
 
 class Reflector:
     def __init__(self, llm_client: LLMClient, max_replan: int = agent_conf["reflector"]["max_replan"]):
+        self._prompt = get_prompt("reflector_prompt")
         self.client = llm_client
         self.model = agent_conf["llm"]["chat_model"]
         self.max_replan = max_replan
@@ -33,7 +33,7 @@ class Reflector:
             # 1. 拼接上下文
             done_steps = [f"{s.description}：{s.result}" for s in plan.steps if s.status == StepStatus.DONE]
             messages = [
-                {"role": "system", "content": REFLECTOR_PROMPT},
+                {"role": "system", "content": self._prompt},
                 {"role": "user",
                  "content": f"原始目标：{plan.goal}\n已完成：{done_steps or '无'}\n失败步骤：{failed_step.description}\n原因：{failed_step.error}"}
             ]
