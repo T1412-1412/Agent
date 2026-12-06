@@ -50,7 +50,9 @@ class Executor:
 
         # 单步执行核心约束（解决重复调用的关键！）
         # 明确4件事：目标是什么、完成标准是什么、禁止什么行为、输出格式要求
-        step_constraint = get_prompt("step_constraint")
+        step_constraint_tpl = get_prompt("step_constraint")
+        # 显式替换占位符：模板里的 {step_description} 替换为真实步骤描述
+        step_constraint = step_constraint_tpl.format(step_description=step.description)
         # 去除首尾空行，保持提示词整洁
         msgs.append({"role": "user", "content": step_constraint.strip()})
         return msgs
