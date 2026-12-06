@@ -176,7 +176,8 @@ class KnowledgeBaseManager:
             self._store_cache.pop(kb_name)
         # 注意：VectorStore的clear只清空集合，不删除目录
         try:
-            store = self._get_store(kb_name)
+            # ★ 删除场景：不存在直接返回 False，不创建
+            store = self._get_store(kb_name, create_if_not_exists=False)
             store.clear()
             logger.info(f"知识库[{kb_name}] 已清空")
             return True
