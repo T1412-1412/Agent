@@ -15,7 +15,7 @@ class EmbeddingClient:
         if conf["mode"] == "ollama":
             self.client = OpenAI(
                 api_key="ollama",                       # Ollama 不校验，占位非空即可
-                base_url=agent_conf["ollama_url"],  # http://localhost:11434/v1
+                base_url=conf["ollama_url"],  # http://localhost:11434/v1
             )
             self.model = conf["ollama_model"]
             self.dim = int(conf["ollama_dim"])
