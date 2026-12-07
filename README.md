@@ -25,13 +25,6 @@
 <img src="img.png" alt="状态流转" width="400">
 
 ---
-### 界面展示
-<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20190502.png" alt="界面展示图" width="400">
-<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191310.png" alt="界面展示图" width="400">
-<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191414.png" alt="界面展示图" width="400">
-<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191904.png" alt="界面展示图" width="400">
-<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191927.png" alt="界面展示图" width="400">
-<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191954.png" alt="界面展示图" width="400">
 
 ## 🧠 核心能力详解
 ### 1. Plan-and-Execute 规划执行架构
@@ -239,3 +232,10 @@
 - 前端演示：[http://localhost:8501](http://localhost:8501)
 
 ---
+### 界面展示
+<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20190502.png" alt="界面展示图" width="400">
+<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191310.png" alt="界面展示图" width="400">
+<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191414.png" alt="界面展示图" width="400">
+<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191904.png" alt="界面展示图" width="400">
+<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191927.png" alt="界面展示图" width="400">
+<img src="%E5%B1%8F%E5%B9%95%E6%88%AA%E5%9B%BE%202026-12-07%20191954.png" alt="界面展示图" width="400">
